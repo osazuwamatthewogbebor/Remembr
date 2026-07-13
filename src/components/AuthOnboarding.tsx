@@ -18,7 +18,11 @@ import {
   Compass,
   AlertTriangle
 } from "lucide-react";
-import { getClientSupabase, checkIsDemoMode } from "../utils/supabaseClient";
+import { checkIsDemoMode } from "../utils/supabaseClient";
+
+function makeLocalId(seed: string) {
+  return `local-${seed.replace(/[^a-z0-9]/gi, "").slice(0, 8).toLowerCase() || "user"}`;
+}
 
 interface AuthOnboardingProps {
   onAuthSuccess: (session: { user: { id: string; email: string }; token: string }) => void;
@@ -45,6 +49,7 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
   // Form states for Caregiver Authentication
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [passcode, setPasscode] = useState("");
   const [caregiverName, setCaregiverName] = useState("");
   const [patientName, setPatientName] = useState("");
   const [homeAddress, setHomeAddress] = useState("");
@@ -78,9 +83,12 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
 
       const data = await response.json();
       setSuccessMsg("Device successfully connected! Opening dashboard...");
-      
+
       localStorage.setItem("remembr_is_loved_one_device", "true");
-      
+      localStorage.setItem("remembr_pairing_code", setupCode.toUpperCase());
+      localStorage.setItem("remembr_pairing_owner", data.userId);
+      localStorage.setItem("remembr_shared_state_key", data.userId);
+
       setTimeout(() => {
         onLovedOneSetupSuccess({
           user: { id: data.userId, email: `${data.userId}@remembr-device.local` },
@@ -114,110 +122,90 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
       return;
     }
 
-    // Demo Mode Sandbox Flow
-    if (isDemo) {
-      setTimeout(async () => {
-        setIsLoading(false);
-        const mockUserId = `demo-usr-${Buffer.from(email).toString("base64").slice(0, 8)}`;
-        const session = {
-          user: { id: mockUserId, email },
-          token: `demo-token-${mockUserId}`,
-        };
-
-        if (isSignUp) {
-          try {
-            // Trigger onboarding backend call
-            const response = await fetch("/api/state/onboard", {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "Authorization": `Bearer ${session.token}`,
-                "x-user-id": session.user.id,
-              },
-              body: JSON.stringify({
-                patientName,
-                homeAddress: homeAddress || "Lagos, Nigeria",
-              }),
-            });
-            if (!response.ok) {
-              const errData = await response.json();
-              throw new Error(errData.error || "Failed onboarding request.");
-            }
-          } catch (err: any) {
-            console.error("Demo onboarding state creation failed:", err);
-          }
-          setSuccessMsg("Onboarding Profile Created! Signing you in...");
-          setTimeout(() => onAuthSuccess(session), 1500);
-        } else {
-          onAuthSuccess(session);
-        }
-      }, 1000);
-      return;
-    }
-
-    // Live Supabase Cloud Mode Flow
-    const supabase = getClientSupabase();
-    if (!supabase) {
-      setError("Supabase client failed to load.");
+    if (isSignUp && (!passcode || passcode.length < 4)) {
+      setError("Please choose a caregiver passcode with at least 4 digits.");
       setIsLoading(false);
       return;
     }
 
+    const localAccountsKey = "remembr_local_accounts";
+
+    const readLocalAccounts = () => {
+      try {
+        const raw = localStorage.getItem(localAccountsKey);
+        return raw ? JSON.parse(raw) : {};
+      } catch {
+        return {};
+      }
+    };
+
+    const writeLocalAccounts = (accounts: Record<string, { password: string; userId: string }>) => {
+      localStorage.setItem(localAccountsKey, JSON.stringify(accounts));
+    };
+
+    const makeLocalSession = (emailValue: string, userId?: string) => {
+      const resolvedUserId = userId || makeLocalId(emailValue + Date.now().toString());
+      return {
+        user: { id: resolvedUserId, email: emailValue },
+        token: `local-token-${resolvedUserId}`,
+      };
+    };
+
     try {
+      const accounts = readLocalAccounts();
+
       if (isSignUp) {
-        // 1. Sign up with Supabase auth
-        const { data: authData, error: authError } = await supabase.auth.signUp({
-          email,
-          password,
-        });
-
-        if (authError) throw authError;
-        if (!authData.user) throw new Error("No user returned from registration.");
-
-        const token = authData.session?.access_token || "";
-
-        // 2. Trigger server-side onboarding to populate MongoDB database document
-        const onboardResponse = await fetch("/api/state/onboard", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            patientName,
-            homeAddress: homeAddress || "Lagos, Nigeria",
-          }),
-        });
-
-        if (!onboardResponse.ok) {
-          const errText = await onboardResponse.json();
-          throw new Error(errText.error || "Failed to initialize cloud database profile.");
+        if (accounts[email]) {
+          throw new Error("An account with that email already exists locally.");
         }
 
-        setSuccessMsg("Cloud Onboarding Successful! Setting up dashboard...");
-        setTimeout(() => {
-          onAuthSuccess({
-            user: { id: authData.user!.id, email: authData.user!.email! },
-            token,
+        const session = makeLocalSession(email);
+        accounts[email] = { password, userId: session.user.id };
+        writeLocalAccounts(accounts);
+
+        localStorage.setItem("remembr_passcode", passcode);
+        const pairingCode = session.user.id.slice(-6).toUpperCase();
+        localStorage.setItem("remembr_pairing_code", pairingCode);
+        localStorage.setItem("remembr_pairing_owner", session.user.id);
+        localStorage.setItem("remembr_shared_state_key", session.user.id);
+
+        try {
+          const onboardResponse = await fetch("/api/state/onboard", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${session.token}`,
+              "x-user-id": session.user.id,
+            },
+            body: JSON.stringify({
+              patientName,
+              homeAddress: homeAddress || "Lagos, Nigeria",
+            }),
           });
-        }, 1500);
 
+          if (!onboardResponse.ok) {
+            const errText = await onboardResponse.json();
+            throw new Error(errText.error || "Failed to initialize local profile.");
+          }
+        } catch (err: any) {
+          console.error("Local onboarding state creation failed:", err);
+        }
+
+        setSuccessMsg("Local account created. Signing you in...");
+        setTimeout(() => {
+          onAuthSuccess(session);
+        }, 1000);
       } else {
-        // Log In
-        const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
+        const stored = accounts[email];
+        if (!stored || stored.password !== password) {
+          throw new Error("Invalid email or password.");
+        }
 
-        if (authError) throw authError;
-        if (!authData.user) throw new Error("Login failed.");
-
-        const token = authData.session?.access_token || "";
-
-        onAuthSuccess({
-          user: { id: authData.user.id, email: authData.user.email! },
-          token,
-        });
+        const session = makeLocalSession(email);
+        setSuccessMsg("Signing you in...");
+        setTimeout(() => {
+          onAuthSuccess(session);
+        }, 800);
       }
     } catch (err: any) {
       console.error("Authentication Error:", err);

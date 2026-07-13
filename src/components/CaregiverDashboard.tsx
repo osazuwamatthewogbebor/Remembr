@@ -32,7 +32,8 @@ import {
   HelpCircle,
   HeartHandshake,
   ChevronRight,
-  Play
+  Play,
+  Copy
 } from "lucide-react";
 import { Reminder, ReminderIcon, Contact, ActiveAlert, VoiceJournal } from "../types";
 import { Language } from "../utils/translations";
@@ -256,6 +257,20 @@ export default function CaregiverDashboard({
   const [profileSuccess, setProfileSuccess] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [addressSuccess, setAddressSuccess] = useState(false);
+  const [pairingCode, setPairingCode] = useState("");
+  const [copiedPairingCode, setCopiedPairingCode] = useState(false);
+
+  const handleCopyPairingCode = async () => {
+    if (!pairingCode) return;
+
+    try {
+      await navigator.clipboard.writeText(pairingCode);
+      setCopiedPairingCode(true);
+      setTimeout(() => setCopiedPairingCode(false), 2000);
+    } catch (err) {
+      console.error("Failed to copy pairing code", err);
+    }
+  };
 
   // Sync settings states when props load/change
   useEffect(() => {
@@ -277,6 +292,19 @@ export default function CaregiverDashboard({
   useEffect(() => {
     setEditAnchorVoice(identityAnchorVoiceBase64);
   }, [identityAnchorVoiceBase64]);
+
+  useEffect(() => {
+    const syncPairingCode = () => {
+      if (typeof window !== "undefined") {
+        setPairingCode(localStorage.getItem("remembr_pairing_code") || "");
+      }
+    };
+
+    syncPairingCode();
+    window.addEventListener("storage", syncPairingCode);
+
+    return () => window.removeEventListener("storage", syncPairingCode);
+  }, []);
 
   // Motivation index
   const [motivationIndex, setMotivationIndex] = useState(0);
@@ -1691,6 +1719,29 @@ export default function CaregiverDashboard({
                   <span>Passcode updated!</span>
                 </div>
               )}
+            </div>
+
+            {/* Loved-one pairing code */}
+            <div className="bg-amber-50 rounded-2xl p-5 border border-amber-200/80 shadow-sm flex flex-col gap-3">
+              <div className="flex items-center gap-2 select-none">
+                <Users className="w-4 h-4 text-amber-600" />
+                <h3 className="text-sm font-bold text-stone-900">Loved-one Connection Code</h3>
+              </div>
+              <p className="text-xs text-stone-500 leading-relaxed">
+                Share this code with the loved-one device so it can connect to your caregiver profile and sync the same reminders and alerts.
+              </p>
+              <div className="rounded-xl border border-amber-200 bg-white px-3 py-3 text-center">
+                <p className="text-[10px] font-extrabold uppercase tracking-wider text-stone-400">PAIRING CODE</p>
+                <p className="mt-1 text-2xl font-black tracking-[0.25em] text-stone-900">{pairingCode || "—"}</p>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyPairingCode}
+                className="w-full py-2.5 rounded-xl border border-amber-200 bg-amber-100 text-amber-800 text-xs font-bold transition-all hover:bg-amber-200 flex items-center justify-center gap-2"
+              >
+                <Copy size={14} />
+                {copiedPairingCode ? "Copied!" : "Copy code"}
+              </button>
             </div>
 
             {/* Caregiver Account Password Settings */}

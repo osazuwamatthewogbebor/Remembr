@@ -37,6 +37,10 @@ export default function App() {
     if (authSession) {
       headers["Authorization"] = `Bearer ${authSession.token}`;
       headers["x-user-id"] = authSession.user.id;
+      const pairingOwner = localStorage.getItem("remembr_shared_state_key");
+      if (pairingOwner) {
+        headers["x-pairing-owner"] = pairingOwner;
+      }
     }
 
     return fetch(url, {
@@ -90,7 +94,7 @@ export default function App() {
   }, [appState?.reminders, hourShift]);
 
   // Passcode Security States
-  const [passcode, setPasscode] = useState(() => localStorage.getItem("remembr_passcode") || "1122334400");
+  const [passcode, setPasscode] = useState(() => localStorage.getItem("remembr_passcode") || "");
   const [passcodeVerificationOpen, setPasscodeVerificationOpen] = useState(false);
   const [enteredPasscode, setEnteredPasscode] = useState("");
   const [passcodeError, setPasscodeError] = useState(false);

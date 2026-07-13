@@ -10,7 +10,7 @@ import { loadUserState, saveUserState, verifyUserToken, getDefaultOnboardedState
 // Load environment variables
 dotenv.config();
 
-const app = express();
+export const app = express();
 const PORT = 5000;
 const STORE_PATH = path.join(process.cwd(), "remembr_store.json");
 
@@ -265,27 +265,28 @@ async function getTranslatedState(state: AppState): Promise<AppState> {
 async function getRequestState(req: express.Request): Promise<{ state: AppState; userId: string | null }> {
   const authHeader = req.headers.authorization || req.headers["x-user-id"];
   let userId: string | null = null;
-  
+
   if (authHeader && typeof authHeader === "string") {
     if (authHeader.startsWith("Bearer ")) {
       const token = authHeader.split(" ")[1];
       userId = await verifyUserToken(token);
     } else {
-      userId = authHeader; // fallback for plain user-id header if desired
+      userId = authHeader;
     }
   }
 
   if (userId) {
-    let state = await loadUserState(userId);
+    const pairingOwner = req.headers["x-pairing-owner"];
+    const effectiveUserId = typeof pairingOwner === "string" && pairingOwner ? pairingOwner : userId;
+
+    let state = await loadUserState(effectiveUserId);
     if (!state) {
-      // Create default onboarding state for this user in MongoDB
       state = getDefaultOnboardedState("Mama Ngozi");
-      await saveUserState(userId, state);
+      await saveUserState(effectiveUserId, state);
     }
-    return { state, userId };
+    return { state, userId: effectiveUserId };
   }
 
-  // Fallback to local store for guest/demo mode
   return { state: loadState(), userId: null };
 }
 
@@ -850,4 +851,10 @@ async function startServer() {
   });
 }
 
-startServer();
+// When deployed to Vercel, skip starting a persistent server and let
+// the `api/` serverless handler mount the `app` instead.
+if (!process.env.VERCEL) {
+  startServer();
+} else {
+  console.log("Detected Vercel environment — not starting local Express server.");
+}
