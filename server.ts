@@ -5,7 +5,7 @@ import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Modality } from "@google/genai";
 import dotenv from "dotenv";
 import { AppState, Reminder, Contact } from "./src/types";
-import { loadUserState, saveUserState, verifyUserToken, getDefaultOnboardedState, getSupabase } from "./server/db";
+import { loadUserState, saveUserState, verifyUserToken, getDefaultOnboardedState, getSupabase, createProfile, verifyProfile } from "./server/db";
 
 // Load environment variables
 dotenv.config();
@@ -468,6 +468,58 @@ app.get("/api/state", async (req, res) => {
   const { state } = await getRequestState(req);
   const translated = await getTranslatedState(state);
   res.json(translated);
+});
+
+app.post("/api/auth/signup", async (req, res) => {
+  const { email, password, caregiverName, patientName, homeAddress, passcode } = req.body;
+
+  if (!email || !password) {
+    return res.status(400).json({ error: "Email and password are required." });
+  }
+
+  try {
+    const session = await createProfile(email, password, {
+      caregiverName,
+      patientName,
+      homeAddress,
+      passcode,
+    });
+
+    res.json({
+      success: true,
+      user: { id: session.id, email },
+      token: session.token,
+      pairingCode: session.id.slice(-6).toUpperCase(),
+    });
+  } catch (err: any) {
+    console.error("Signup failed:", err);
+    res.status(400).json({ error: err.message || "Signup failed." });
+  }
+});
+
+app.post("/api/auth/signin", async (req, res) => {
+  const { email, password } = req.body;
+
+  if (!email || !password) {
+    return res.status(400).json({ error: "Email and password are required." });
+  }
+
+  try {
+    const session = await verifyProfile(email, password);
+    if (!session) {
+      return res.status(401).json({ error: "Invalid email or password." });
+    }
+
+    res.json({
+      success: true,
+      user: { id: session.id, email },
+      token: session.token,
+      pairingCode: session.id.slice(-6).toUpperCase(),
+    });
+  } catch (err: any) {
+    console.error("Signin failed:", err);
+    res.status(401).json({ error: err.message || "Signin failed." });
+  }
 });
 
 app.post("/api/state/onboard", async (req, res) => {

@@ -14,7 +14,14 @@ import { Language, adjustTimeByHours } from "./utils/translations";
 export default function App() {
   const [authSession, setAuthSession] = useState<{ user: { id: string; email: string }; token: string } | null>(() => {
     const saved = localStorage.getItem("remembr_session");
-    return saved ? JSON.parse(saved) : null;
+    if (!saved) return null;
+    try {
+      return JSON.parse(saved);
+    } catch (err) {
+      console.warn("Failed to parse stored session, clearing invalid session data:", err);
+      localStorage.removeItem("remembr_session");
+      return null;
+    }
   });
   const [skippedToDemo, setSkippedToDemo] = useState(() => {
     return localStorage.getItem("remembr_skipped_to_demo") === "true";
@@ -94,37 +101,80 @@ export default function App() {
   }, [appState?.reminders, hourShift]);
 
   // Passcode Security States
-  const [passcode, setPasscode] = useState(() => localStorage.getItem("remembr_passcode") || "");
+  const [passcode, setPasscode] = useState<string>("");
   const [passcodeVerificationOpen, setPasscodeVerificationOpen] = useState(false);
   const [enteredPasscode, setEnteredPasscode] = useState("");
   const [passcodeError, setPasscodeError] = useState(false);
 
+  const getStoredPasscode = () => {
+    if (typeof window === "undefined") return "";
+    return (localStorage.getItem("remembr_passcode") || "").trim();
+  };
+
+  const syncStoredPasscode = () => {
+    setPasscode(getStoredPasscode());
+  };
+
+  useEffect(() => {
+    syncStoredPasscode();
+  }, []);
+
+  useEffect(() => {
+    if (passcodeVerificationOpen) {
+      syncStoredPasscode();
+    }
+  }, [passcodeVerificationOpen]);
+
+  const activePasscode = (passcode || getStoredPasscode()).trim();
+
   // Update passcode & persist to localStorage
   const handlePasscodeChange = (newPasscode: string) => {
-    setPasscode(newPasscode);
-    localStorage.setItem("remembr_passcode", newPasscode);
+    const normalized = newPasscode.replace(/\D/g, "").trim();
+    setPasscode(normalized);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("remembr_passcode", normalized);
+    }
+  };
+
+  const openPasscodeVerification = () => {
+    setEnteredPasscode("");
+    setPasscodeError(false);
+    syncStoredPasscode();
+    setPasscodeVerificationOpen(true);
   };
 
   const handlePinPress = (digit: string) => {
-    setPasscodeError(false);
-    const nextVal = enteredPasscode + digit;
+    const normalizedDigit = digit.replace(/\D/g, "");
+    if (!normalizedDigit) return;
+
+    const nextVal = (enteredPasscode + normalizedDigit).replace(/\D/g, "");
     setEnteredPasscode(nextVal);
-    
-    if (nextVal === passcode) {
+
+    const currentPasscode = getStoredPasscode();
+    if (!currentPasscode) {
+      setPasscodeError(true);
+      return;
+    }
+
+    if (nextVal === currentPasscode) {
       setPasscodeVerificationOpen(false);
+      setPasscodeError(false);
       setActiveView("caregiver");
       setEnteredPasscode("");
-    } else if (nextVal.length >= passcode.length) {
+      return;
+    }
+
+    if (nextVal.length >= currentPasscode.length) {
       setPasscodeError(true);
       setTimeout(() => {
         setEnteredPasscode("");
         setPasscodeError(false);
-      }, 1000);
+      }, 800);
     }
   };
 
   const handleBackspace = () => {
-    setEnteredPasscode(enteredPasscode.slice(0, -1));
+    setEnteredPasscode((prev) => prev.slice(0, -1));
     setPasscodeError(false);
   };
 
@@ -595,9 +645,7 @@ export default function App() {
       activeView={activeView}
       onViewChange={setActiveView}
       onSwitchToCaregiver={() => {
-        setEnteredPasscode("");
-        setPasscodeError(false);
-        setPasscodeVerificationOpen(true);
+        openPasscodeVerification();
       }}
       preferredLanguage={appState.preferredLanguage || "english"}
       onLanguageChange={handleUpdateLanguage}
@@ -641,7 +689,7 @@ export default function App() {
 
             {/* Masked dots */}
             <div className="flex gap-2 justify-center items-center h-10 mt-6">
-              {Array.from({ length: passcode.length }).map((_, i) => {
+              {Array.from({ length: activePasscode.length || 4 }).map((_, i) => {
                 const filled = i < enteredPasscode.length;
                 return (
                   <div
@@ -760,9 +808,7 @@ export default function App() {
             <button
               id="select-caregiver-view-btn"
               onClick={() => {
-                setEnteredPasscode("");
-                setPasscodeError(false);
-                setPasscodeVerificationOpen(true);
+                openPasscodeVerification();
               }}
               className="w-full bg-white hover:bg-amber-50/20 border-2 border-stone-200 hover:border-amber-400 p-5 rounded-3xl flex items-center justify-between text-left shadow-sm transition-all active:scale-[0.98] group"
               style={{ minHeight: "110px" }}

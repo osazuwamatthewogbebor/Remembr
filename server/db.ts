@@ -13,6 +13,10 @@ interface StoredUser {
   email: string;
   password: string;
   createdAt: string;
+  caregiverName?: string;
+  patientName?: string;
+  homeAddress?: string;
+  passcode?: string;
 }
 
 interface StoredPairing {
@@ -32,7 +36,12 @@ function readDataStore(): DataStore {
     if (!fs.existsSync(DB_PATH)) {
       return { users: {}, pairings: {}, states: {} };
     }
+
     const raw = fs.readFileSync(DB_PATH, "utf8");
+    if (!raw || !raw.trim()) {
+      return { users: {}, pairings: {}, states: {} };
+    }
+
     const parsed = JSON.parse(raw);
     return {
       users: parsed.users || {},
@@ -40,7 +49,7 @@ function readDataStore(): DataStore {
       states: parsed.states || {},
     };
   } catch (err) {
-    console.error("Failed to read local data store:", err);
+    console.error("Failed to read local data store, falling back to empty store:", err);
     return { users: {}, pairings: {}, states: {} };
   }
 }
@@ -53,9 +62,14 @@ function writeDataStore(store: DataStore) {
   }
 }
 
-export function createLocalUser(email: string, password: string): { id: string; token: string } {
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+export function createLocalUser(email: string, password: string, options: Partial<StoredUser> = {}): { id: string; token: string } {
   const store = readDataStore();
-  const existing = Object.values(store.users).find((u) => u.email.toLowerCase() === email.toLowerCase());
+  const normalizedEmail = normalizeEmail(email);
+  const existing = Object.values(store.users).find((u) => u.email.toLowerCase() === normalizedEmail);
   if (existing) {
     throw new Error("An account with that email already exists.");
   }
@@ -63,9 +77,10 @@ export function createLocalUser(email: string, password: string): { id: string; 
   const id = `local-${Math.random().toString(36).slice(2, 10)}`;
   const user: StoredUser = {
     id,
-    email,
+    email: normalizedEmail,
     password,
     createdAt: new Date().toISOString(),
+    ...options,
   };
 
   store.users[id] = user;
@@ -79,11 +94,70 @@ export function createLocalUser(email: string, password: string): { id: string; 
 
 export function verifyLocalUser(email: string, password: string): { id: string; token: string } | null {
   const store = readDataStore();
-  const user = Object.values(store.users).find((u) => u.email.toLowerCase() === email.toLowerCase());
+  const normalizedEmail = normalizeEmail(email);
+  const user = Object.values(store.users).find((u) => u.email.toLowerCase() === normalizedEmail);
   if (!user || user.password !== password) {
     return null;
   }
   return { id: user.id, token: `local-token-${user.id}` };
+}
+
+export async function createProfile(email: string, password: string, options: Partial<StoredUser> = {}): Promise<{ id: string; token: string }> {
+  const normalizedEmail = normalizeEmail(email);
+  const supabase = getSupabase();
+
+  if (supabase) {
+    try {
+      const payload = {
+        id: `profile-${Math.random().toString(36).slice(2, 10)}`,
+        email: normalizedEmail,
+        password,
+        caregiver_name: options.caregiverName || null,
+        patient_name: options.patientName || null,
+        home_address: options.homeAddress || null,
+        passcode: options.passcode || null,
+        created_at: new Date().toISOString(),
+      };
+
+      const tables = ["profiles", "users"] as const;
+      for (const table of tables) {
+        const { data, error } = await supabase.from(table).insert(payload).select("id").single();
+        if (!error && data) {
+          return { id: data.id, token: `supabase-token-${data.id}` };
+        }
+      }
+    } catch (err) {
+      console.warn("Supabase profile creation failed, falling back to local storage:", err);
+    }
+  }
+
+  return createLocalUser(normalizedEmail, password, options);
+}
+
+export async function verifyProfile(email: string, password: string): Promise<{ id: string; token: string } | null> {
+  const normalizedEmail = normalizeEmail(email);
+  const supabase = getSupabase();
+
+  if (supabase) {
+    try {
+      const tables = ["profiles", "users"] as const;
+      for (const table of tables) {
+        const { data, error } = await supabase
+          .from(table)
+          .select("id, email, password")
+          .eq("email", normalizedEmail)
+          .maybeSingle();
+
+        if (!error && data && data.password === password) {
+          return { id: data.id, token: `supabase-token-${data.id}` };
+        }
+      }
+    } catch (err) {
+      console.warn("Supabase profile lookup failed, falling back to local storage:", err);
+    }
+  }
+
+  return verifyLocalUser(normalizedEmail, password);
 }
 
 export function createPairing(ownerId: string): string {
@@ -104,9 +178,12 @@ export function resolvePairingOwner(code: string): string | null {
 }
 
 export function getSupabase(): SupabaseClient | null {
-  const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
+  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_KEY;
   if (!url || !key) {
+    if (!url || !key) {
+      console.warn("Supabase environment variables are incomplete. Using local JSON fallback.");
+    }
     return null;
   }
 

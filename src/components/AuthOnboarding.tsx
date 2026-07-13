@@ -122,53 +122,48 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
       return;
     }
 
-    if (isSignUp && (!passcode || passcode.length < 4)) {
+    const normalizedPasscode = (passcode || "").replace(/\D/g, "").trim();
+    if (isSignUp && (!normalizedPasscode || normalizedPasscode.length < 4)) {
       setError("Please choose a caregiver passcode with at least 4 digits.");
       setIsLoading(false);
       return;
     }
 
-    const localAccountsKey = "remembr_local_accounts";
-
-    const readLocalAccounts = () => {
-      try {
-        const raw = localStorage.getItem(localAccountsKey);
-        return raw ? JSON.parse(raw) : {};
-      } catch {
-        return {};
-      }
-    };
-
-    const writeLocalAccounts = (accounts: Record<string, { password: string; userId: string }>) => {
-      localStorage.setItem(localAccountsKey, JSON.stringify(accounts));
-    };
-
-    const makeLocalSession = (emailValue: string, userId?: string) => {
-      const resolvedUserId = userId || makeLocalId(emailValue + Date.now().toString());
-      return {
-        user: { id: resolvedUserId, email: emailValue },
-        token: `local-token-${resolvedUserId}`,
-      };
-    };
-
     try {
-      const accounts = readLocalAccounts();
+      const endpoint = isSignUp ? "/api/auth/signup" : "/api/auth/signin";
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email,
+          password,
+          caregiverName: isSignUp ? caregiverName : undefined,
+          patientName: isSignUp ? patientName : undefined,
+          homeAddress: isSignUp ? homeAddress : undefined,
+          passcode: isSignUp ? normalizedPasscode : undefined,
+        }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Authentication failed.");
+      }
+
+      const session = {
+        user: { id: data.user.id, email: data.user.email || email },
+        token: data.token,
+      };
+
+      localStorage.setItem("remembr_session", JSON.stringify(session));
+      localStorage.setItem("remembr_passcode", isSignUp ? normalizedPasscode : (localStorage.getItem("remembr_passcode") || ""));
+      const pairingCode = (data.pairingCode || session.user.id.slice(-6).toUpperCase()).toUpperCase();
+      localStorage.setItem("remembr_pairing_code", pairingCode);
+      localStorage.setItem("remembr_pairing_owner", session.user.id);
+      localStorage.setItem("remembr_shared_state_key", session.user.id);
 
       if (isSignUp) {
-        if (accounts[email]) {
-          throw new Error("An account with that email already exists locally.");
-        }
-
-        const session = makeLocalSession(email);
-        accounts[email] = { password, userId: session.user.id };
-        writeLocalAccounts(accounts);
-
-        localStorage.setItem("remembr_passcode", passcode);
-        const pairingCode = session.user.id.slice(-6).toUpperCase();
-        localStorage.setItem("remembr_pairing_code", pairingCode);
-        localStorage.setItem("remembr_pairing_owner", session.user.id);
-        localStorage.setItem("remembr_shared_state_key", session.user.id);
-
         try {
           const onboardResponse = await fetch("/api/state/onboard", {
             method: "POST",
@@ -185,28 +180,17 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
 
           if (!onboardResponse.ok) {
             const errText = await onboardResponse.json();
-            throw new Error(errText.error || "Failed to initialize local profile.");
+            console.warn("Onboarding state creation failed:", errText.error || "Failed to initialize profile.");
           }
         } catch (err: any) {
-          console.error("Local onboarding state creation failed:", err);
+          console.warn("Onboarding state creation failed:", err);
         }
-
-        setSuccessMsg("Local account created. Signing you in...");
-        setTimeout(() => {
-          onAuthSuccess(session);
-        }, 1000);
-      } else {
-        const stored = accounts[email];
-        if (!stored || stored.password !== password) {
-          throw new Error("Invalid email or password.");
-        }
-
-        const session = makeLocalSession(email);
-        setSuccessMsg("Signing you in...");
-        setTimeout(() => {
-          onAuthSuccess(session);
-        }, 800);
       }
+
+      setSuccessMsg(isSignUp ? "Account created. Signing you in..." : "Signing you in...");
+      setTimeout(() => {
+        onAuthSuccess(session);
+      }, 800);
     } catch (err: any) {
       console.error("Authentication Error:", err);
       setError(err.message || "An authentication error occurred.");
@@ -221,6 +205,21 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
 
   const prevStep = () => {
     setStep((prev) => Math.max(0, prev - 1));
+  };
+
+  const handleExitOnboarding = () => {
+    setStep(0);
+    setIsSignUp(false);
+    setError(null);
+    setSuccessMsg(null);
+    setSetupError(null);
+    setSetupCode("");
+    setEmail("");
+    setPassword("");
+    setPasscode("");
+    setCaregiverName("");
+    setPatientName("");
+    setHomeAddress("");
   };
 
   return (
@@ -444,14 +443,23 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
       {step === 4 && (
         <div className="flex-1 flex flex-col justify-between py-4 animate-fadeIn h-full text-center">
           <div className="mt-4">
+            <div className="flex items-center justify-end px-2">
+              <button
+                type="button"
+                onClick={handleExitOnboarding}
+                className="text-[10px] font-bold text-stone-500 hover:text-stone-700"
+              >
+                Exit
+              </button>
+            </div>
             <span className="text-[10px] font-extrabold text-amber-600 bg-amber-50 border border-amber-200/60 px-3 py-1 rounded-full uppercase tracking-wider">
-              Choose Device Role
+              Choose View
             </span>
             <h2 className="text-2xl font-display font-black text-stone-900 mt-4 tracking-tight">
-              Start Memory Support
+              Choose a Portal View
             </h2>
             <p className="text-xs text-stone-500 mt-2 max-w-[240px] mx-auto leading-relaxed">
-              Choose how you want to configure this device to begin supporting your loved one.
+              Pick the experience you want to open: the caregiver view or the loved one view.
             </p>
           </div>
 
@@ -479,7 +487,7 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
               <ArrowRight size={14} className="text-stone-300 mt-1 shrink-0 group-hover:text-amber-600 transition-colors" />
             </button>
 
-            {/* Action 2: Setup Loved One Device (Permanent Grandma Mode) */}
+            {/* Action 2: Setup Loved One Device */}
             <button
               id="onboard-lovedone-role-btn"
               onClick={() => {
@@ -497,7 +505,7 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
                   Set up a Loved One's Device
                 </span>
                 <span className="block text-[10px] text-stone-400 mt-0.5 leading-relaxed">
-                  Input a 6-digit code. This phone becomes "Grandma's device" permanently, skipping all future logins.
+                  Enter the 6-digit pairing code from the caregiver portal to link this device for daily support.
                 </span>
               </div>
               <ArrowRight size={14} className="text-stone-500 mt-1 shrink-0 group-hover:text-white transition-colors" />
@@ -542,9 +550,18 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
               <ArrowLeft size={14} />
               <span>Back</span>
             </button>
-            <span className="text-[9px] font-extrabold text-stone-400 uppercase tracking-widest font-mono">
-              Caregiver Authentication
-            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleExitOnboarding}
+                className="text-[10px] font-bold text-stone-500 hover:text-stone-700"
+              >
+                Exit
+              </button>
+              <span className="text-[9px] font-extrabold text-stone-400 uppercase tracking-widest font-mono">
+                Caregiver Authentication
+              </span>
+            </div>
           </div>
 
           {/* Form container */}
@@ -615,6 +632,24 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
                           className="w-full pl-9 pr-3 py-2 bg-stone-50 border border-stone-200 focus:border-amber-400 rounded-xl text-xs font-medium focus:outline-none transition-all"
                         />
                       </div>
+                    </div>
+
+                    {/* Portal Passcode */}
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-bold text-stone-400 uppercase tracking-wider block">Portal Passcode</label>
+                      <div className="relative">
+                        <Lock size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" />
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          placeholder="At least 4 digits"
+                          value={passcode}
+                          onChange={(e) => setPasscode(e.target.value.replace(/\D/g, ""))}
+                          className="w-full pl-9 pr-3 py-2 bg-stone-50 border border-stone-200 focus:border-amber-400 rounded-xl text-xs font-medium focus:outline-none transition-all"
+                        />
+                      </div>
+                      <p className="text-[10px] text-stone-400">Use this PIN to unlock the caregiver portal later.</p>
                     </div>
                   </div>
                 )}
@@ -713,9 +748,18 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
               <ArrowLeft size={14} />
               <span>Back</span>
             </button>
-            <span className="text-[9px] font-extrabold text-stone-400 uppercase tracking-widest font-mono">
-              Loved One Device Link
-            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleExitOnboarding}
+                className="text-[10px] font-bold text-stone-500 hover:text-stone-700"
+              >
+                Exit
+              </button>
+              <span className="text-[9px] font-extrabold text-stone-400 uppercase tracking-widest font-mono">
+                Loved One Device Link
+              </span>
+            </div>
           </div>
 
           {/* Code input form container */}
@@ -727,10 +771,10 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
 
               <div className="space-y-1">
                 <h3 className="text-base font-black text-stone-900">
-                  Connect Grandma's Device
+                  Connect Loved One's Device
                 </h3>
                 <p className="text-[11px] text-stone-500 max-w-[220px] mx-auto leading-relaxed">
-                  Enter the 6-digit connection code shown in the caregiver's portal to sync this device (e.g. <strong>123456</strong> or <strong>482910</strong>).
+                  Enter the 6-digit pairing code shown in the caregiver's portal to sync this device (e.g. <strong>123456</strong> or <strong>482910</strong>).
                 </p>
               </div>
 
@@ -738,10 +782,19 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
                 <div className="space-y-2">
                   <input
                     type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
                     maxLength={6}
                     placeholder="Enter Code"
                     value={setupCode}
-                    onChange={(e) => setSetupCode(e.target.value.replace(/\D/g, ""))}
+                    onChange={(e) => setSetupCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    onPaste={(e) => {
+                      const pasted = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
+                      if (pasted) {
+                        setSetupCode(pasted);
+                      }
+                      e.preventDefault();
+                    }}
                     pattern="\d*"
                     className="w-full text-center py-3 px-4 bg-stone-50 border-2 border-stone-100 focus:border-amber-400 rounded-2xl text-2xl font-black tracking-[12px] focus:outline-none transition-all placeholder:text-stone-300 placeholder:text-sm placeholder:tracking-normal font-mono"
                   />
@@ -770,7 +823,7 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
                     </>
                   ) : (
                     <>
-                      <span>Connect & Start Grandma Mode</span>
+                      <span>Connect & Start Loved One Mode</span>
                       <ArrowRight size={14} />
                     </>
                   )}
