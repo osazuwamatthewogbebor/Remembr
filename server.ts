@@ -11,7 +11,7 @@ import { loadUserState, saveUserState, verifyUserToken, getDefaultOnboardedState
 dotenv.config();
 
 const app = express();
-const PORT = 3000;
+const PORT = 5000;
 const STORE_PATH = path.join(process.cwd(), "remembr_store.json");
 
 // Middleware
