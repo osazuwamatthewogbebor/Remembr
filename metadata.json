@@ -1,0 +1,6 @@
+{
+  "name": "Remembr",
+  "description": "A memory-support companion for people with memory loss and their family caregivers, built for a Nigerian accessibility tech showcase.",
+  "requestFramePermissions": ["geolocation", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
