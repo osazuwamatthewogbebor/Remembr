@@ -759,6 +759,16 @@ export default function App() {
       {/* View routing router */}
       {activeView === "landing" && (
         <div id="landing-screen" className="flex-1 flex flex-col justify-between p-6 h-full select-none overflow-y-auto min-h-0">
+          <div className="flex justify-end">
+            <button
+              id="exit-landing-btn"
+              onClick={handleLogout}
+              className="text-sm font-semibold text-stone-500 hover:text-stone-800 transition-colors"
+            >
+              Exit
+            </button>
+          </div>
+
           {/* Logo Brand area */}
           <div className="my-auto text-center py-8">
             <div className="w-20 h-20 bg-amber-500 text-white rounded-[24px] flex items-center justify-center mx-auto mb-4 shadow-md rotate-3">
@@ -778,7 +788,6 @@ export default function App() {
               Choose your view
             </span>
 
-            {/* Patient card button */}
             <button
               id="select-patient-view-btn"
               onClick={() => {
@@ -797,14 +806,13 @@ export default function App() {
                     Loved One View
                   </h3>
                   <p className="text-stone-500 text-sm mt-0.5 max-w-[200px]">
-                    Simple, high-contrast, spoken daily support.
+                    Open the simple, high-contrast daily support experience.
                   </p>
                 </div>
               </div>
               <ArrowRight className="text-stone-400 group-hover:text-amber-600 transition-colors shrink-0" size={24} />
             </button>
 
-            {/* Caregiver card button */}
             <button
               id="select-caregiver-view-btn"
               onClick={() => {
@@ -822,7 +830,7 @@ export default function App() {
                     Caregiver View
                   </h3>
                   <p className="text-stone-500 text-sm mt-0.5 max-w-[200px]">
-                    Manage schedules, live tracking & quick nudges.
+                    Open the management view and unlock caregiver controls.
                   </p>
                 </div>
               </div>
