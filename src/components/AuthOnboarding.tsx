@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { 
   Heart, 
   Lock, 
@@ -45,6 +45,7 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
   const [setupCode, setSetupCode] = useState("");
   const [setupError, setSetupError] = useState<string | null>(null);
   const [setupLoading, setSetupLoading] = useState(false);
+  const setupInputRef = useRef<HTMLInputElement>(null);
 
   // Form states for Caregiver Authentication
   const [email, setEmail] = useState("");
@@ -55,6 +56,15 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
   const [homeAddress, setHomeAddress] = useState("");
 
   const isDemo = checkIsDemoMode();
+
+  useEffect(() => {
+    if (step === 6) {
+      const focusTimer = window.setTimeout(() => {
+        setupInputRef.current?.focus();
+      }, 120);
+      return () => window.clearTimeout(focusTimer);
+    }
+  }, [step]);
 
   const handleDeviceSetup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -781,21 +791,23 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
               <form onSubmit={handleDeviceSetup} className="space-y-4">
                 <div className="space-y-2">
                   <input
-                    type="text"
+                    ref={setupInputRef}
+                    type="tel"
                     inputMode="numeric"
                     autoComplete="one-time-code"
+                    autoFocus
                     maxLength={6}
                     placeholder="Enter Code"
                     value={setupCode}
-                    onChange={(e) => setSetupCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    onChange={(e) => setSetupCode(e.target.value.slice(0, 6))}
                     onPaste={(e) => {
-                      const pasted = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
+                      const pasted = e.clipboardData.getData("text").slice(0, 6);
                       if (pasted) {
                         setSetupCode(pasted);
                       }
                       e.preventDefault();
                     }}
-                    pattern="\d*"
+                    // pattern="\d*"
                     className="w-full text-center py-3 px-4 bg-stone-50 border-2 border-stone-100 focus:border-amber-400 rounded-2xl text-2xl font-black tracking-[12px] focus:outline-none transition-all placeholder:text-stone-300 placeholder:text-sm placeholder:tracking-normal font-mono"
                   />
                 </div>
