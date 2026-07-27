@@ -49,15 +49,28 @@
       "voiceIntro": "This is your close friend, Blessing. You have been friends since high school in Enugu."
     }
   ],
-  "homeAddress": "No. 12, Jane-Obioha Street, off Adeniran Ogunsanya, Surulere, Lagos, Nigeria",
+  "homeAddress": "No. 12, Jane-Obioha Street, off Adeniran Ogunsanya, Jabi, Abuja, Nigeria",
   "homeCoordinates": {
     "lat": 6.4952,
     "lng": 3.3512
   },
   "activeNudge": null,
   "preferredLanguage": "english",
-  "activeAlert": null,
+  "activeAlert": {
+    "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
+    "location": "Lat: 9.0374, Lng: 7.4711",
+    "timestamp": "11:29 AM (Today)",
+    "resolved": false,
+    "resolvedAt": null
+  },
   "sosLogs": [
+    {
+      "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
+      "location": "Lat: 9.0374, Lng: 7.4711",
+      "timestamp": "11:29 AM (Today)",
+      "resolved": false,
+      "resolvedAt": null
+    },
     {
       "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
       "location": "Lat: 6.4952, Lng: 3.3512 (Adeniran Ogunsanya, Surulere)",
@@ -83,5 +96,20 @@
   "patientPhotoBase64": null,
   "identityAnchorMsg": "You are Mama Ngozi. You are safe. Your son Chidi is on his way.",
   "identityAnchorVoiceBase64": null,
-  "rideRequests": []
+  "rideRequests": [
+    {
+      "id": "ride-1785148328465",
+      "status": "pending",
+      "provider": "Uber",
+      "destination": "No. 12, Jane-Obioha Street, off Adeniran Ogunsanya, Surulere, Lagos, Nigeria",
+      "timestamp": "11:32 AM (Today)"
+    },
+    {
+      "id": "ride-1785148253602",
+      "status": "pending",
+      "provider": "Uber",
+      "destination": "No. 12, Jane-Obioha Street, off Adeniran Ogunsanya, Surulere, Lagos, Nigeria",
+      "timestamp": "11:30 AM (Today)"
+    }
+  ]
 }

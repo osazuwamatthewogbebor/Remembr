@@ -35,7 +35,7 @@ import {
   Play,
   Copy
 } from "lucide-react";
-import { Reminder, ReminderIcon, Contact, ActiveAlert, VoiceJournal } from "../types";
+import { Reminder, ReminderIcon, ReminderFrequency, Contact, ActiveAlert, VoiceJournal } from "../types";
 import { Language } from "../utils/translations";
 import CaregiverVoiceRecorder from "./CaregiverVoiceRecorder";
 import { playEmergencyAlertSound, playTtsText } from "../utils/audio";
@@ -50,7 +50,7 @@ interface CaregiverDashboardProps {
   voiceJournals: VoiceJournal[];
   preferredLanguage: Language;
   activeAlert?: ActiveAlert | null;
-  onAddReminder: (title: string, time: string, icon: ReminderIcon) => Promise<void>;
+  onAddReminder: (title: string, time: string, icon: ReminderIcon, frequency: ReminderFrequency) => Promise<void>;
   onSendNudge: (title: string, icon: ReminderIcon) => Promise<void>;
   onResetState: () => Promise<void>;
   passcode: string;
@@ -222,6 +222,7 @@ export default function CaregiverDashboard({
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [newTaskTime, setNewTaskTime] = useState("");
   const [newTaskIcon, setNewTaskIcon] = useState<ReminderIcon>("pill");
+  const [newTaskFrequency, setNewTaskFrequency] = useState<ReminderFrequency>("daily");
   const [taskFormError, setTaskFormError] = useState<string | null>(null);
   const [isSavingTask, setIsSavingTask] = useState(false);
 
@@ -405,10 +406,11 @@ export default function CaregiverDashboard({
       const formattedHr = hr % 12 === 0 ? 12 : hr % 12;
       const timeStr = `${formattedHr}:${minutes} ${ampm}`;
 
-      await onAddReminder(newTaskTitle.trim(), timeStr, newTaskIcon);
+      await onAddReminder(newTaskTitle.trim(), timeStr, newTaskIcon, newTaskFrequency);
       setNewTaskTitle("");
       setNewTaskTime("");
       setNewTaskIcon("pill");
+      setNewTaskFrequency("daily");
       setShowAddReminderForm(false);
     } catch (err: any) {
       console.error(err);
@@ -844,6 +846,26 @@ export default function CaregiverDashboard({
                           ))}
                         </select>
                       </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold text-stone-400 mb-1">FREQUENCY</label>
+                      <select
+                        value={newTaskFrequency}
+                        onChange={(e) => setNewTaskFrequency(e.target.value as ReminderFrequency)}
+                        className="w-full bg-stone-50 border border-stone-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-amber-500 font-bold"
+                      >
+                        <option value="daily">Daily</option>
+                        <option value="once">Once (disappears after triggering)</option>
+                        <option value="weekly">Weekly (Mon–Fri)</option>
+                        <option value="mon">Monday only</option>
+                        <option value="tue">Tuesday only</option>
+                        <option value="wed">Wednesday only</option>
+                        <option value="thu">Thursday only</option>
+                        <option value="fri">Friday only</option>
+                        <option value="sat">Saturday only</option>
+                        <option value="sun">Sunday only</option>
+                      </select>
                     </div>
 
                     {taskFormError && (

@@ -1,5 +1,5 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
-import { AppState } from "../src/types";
+import { AppState, Reminder } from "../src/types";
 import fs from "fs";
 import path from "path";
 
@@ -247,6 +247,7 @@ export function getDefaultOnboardedState(patientName: string, homeAddress: strin
         icon: "pill",
         acknowledged: false,
         acknowledgedAt: null,
+        frequency: "daily",
       },
       {
         id: "rem-2",
@@ -255,6 +256,7 @@ export function getDefaultOnboardedState(patientName: string, homeAddress: strin
         icon: "water",
         acknowledged: false,
         acknowledgedAt: null,
+        frequency: "daily",
       },
       {
         id: "rem-3",
@@ -263,6 +265,7 @@ export function getDefaultOnboardedState(patientName: string, homeAddress: strin
         icon: "person",
         acknowledged: false,
         acknowledgedAt: null,
+        frequency: "weekly",
       }
     ],
     contacts: [
@@ -295,6 +298,13 @@ export function getDefaultOnboardedState(patientName: string, homeAddress: strin
   };
 }
 
+export function migrateReminders(reminders: Reminder[]): Reminder[] {
+  return reminders.map(r => ({
+    ...r,
+    frequency: (r as any).frequency || "daily",
+  }));
+}
+
 // Load AppState for a specific user ID from Supabase.
 export async function loadUserState(userId: string): Promise<AppState | null> {
   const supabase = getSupabase();
@@ -317,7 +327,11 @@ export async function loadUserState(userId: string): Promise<AppState | null> {
     }
 
     if (data && data.state) {
-      return data.state as AppState;
+      const state = data.state as AppState;
+      if (state.reminders) {
+        state.reminders = migrateReminders(state.reminders);
+      }
+      return state;
     }
   } catch (err) {
     console.error(`Failed to load state from Supabase for user ${userId}:`, err);
@@ -351,9 +365,17 @@ export async function saveUserState(userId: string, state: AppState): Promise<bo
   }
 }
 
-// Verify a user using Supabase auth token.
+// Verify a user using Supabase auth token or a device/demo token.
 export async function verifyUserToken(token: string): Promise<string | null> {
   if (!token) return null;
+
+  if (token.startsWith("device-token-")) {
+    return token.replace("device-token-", "");
+  }
+
+  if (token === "demo-token-default") {
+    return "demo-usr-default";
+  }
 
   const supabase = getSupabase();
   if (!supabase) return null;

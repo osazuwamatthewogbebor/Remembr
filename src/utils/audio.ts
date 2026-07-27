@@ -52,6 +52,15 @@ export async function playTtsText(
     }
 
     const data = await response.json();
+    if (data.audio === "") {
+      if (data.fallbackUnavailable) {
+        console.warn("TTS unavailable (quota exceeded), audio skipped");
+      } else {
+        console.warn("TTS returned empty audio, skipping playback");
+      }
+      if (onPlayingStateChange) onPlayingStateChange(false);
+      return null;
+    }
     if (!data.audio) {
       throw new Error("No audio payload returned from Gemini TTS");
     }

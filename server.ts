@@ -4,11 +4,45 @@ import fs from "fs";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Modality } from "@google/genai";
 import dotenv from "dotenv";
-import { AppState, Reminder, Contact } from "./src/types";
+import { AppState, Reminder, ReminderFrequency, Contact } from "./src/types";
 import { loadUserState, saveUserState, verifyUserToken, getDefaultOnboardedState, getSupabase, createProfile, verifyProfile } from "./server/db";
 
 // Load environment variables
 dotenv.config();
+
+// Mistral TTS fallback — only used when Gemini quota is exceeded
+const MISTRAL_API_KEY = process.env.MISTRAL_API_KEY || "";
+if (!MISTRAL_API_KEY) {
+  console.warn("Mistral API key not configured, TTS fallback unavailable");
+}
+
+async function tryMistralTTS(text: string): Promise<string | null> {
+  if (!MISTRAL_API_KEY) return null;
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    const response = await fetch("https://api.mistral.ai/v1/audio/speech", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${MISTRAL_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model: "voxtral-mini-tts-2603",
+        input: text,
+        response_format: "mp3",
+      }),
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    if (!response.ok) return null;
+    const data = await response.arrayBuffer();
+    const base64 = Buffer.from(data).toString("base64");
+    return base64;
+  } catch {
+    return null;
+  }
+}
 
 export const app = express();
 const PORT = 5000;
@@ -44,6 +78,7 @@ function getDefaultState(): AppState {
         icon: "pill",
         acknowledged: false,
         acknowledgedAt: null,
+        frequency: "daily",
       },
       {
         id: "rem-2",
@@ -52,6 +87,7 @@ function getDefaultState(): AppState {
         icon: "water",
         acknowledged: false,
         acknowledgedAt: null,
+        frequency: "daily",
       },
       {
         id: "rem-3",
@@ -60,6 +96,7 @@ function getDefaultState(): AppState {
         icon: "person",
         acknowledged: false,
         acknowledgedAt: null,
+        frequency: "weekly",
       }
     ],
     contacts: [
@@ -246,8 +283,8 @@ async function getTranslation(text: string, targetLanguage: string): Promise<str
 
 async function getTranslatedState(state: AppState): Promise<AppState> {
   const lang = state.preferredLanguage || "english";
-  if (lang === "english") return state;
-  
+  if (lang === "english") return filterRemindersByFrequency(state);
+
   try {
     const translatedReminders = await Promise.all(
       state.reminders.map(async (r) => ({
@@ -255,7 +292,7 @@ async function getTranslatedState(state: AppState): Promise<AppState> {
         title: await getTranslation(r.title, lang),
       }))
     );
-    
+
     let translatedActiveNudge = null;
     if (state.activeNudge) {
       translatedActiveNudge = {
@@ -263,16 +300,47 @@ async function getTranslatedState(state: AppState): Promise<AppState> {
         title: await getTranslation(state.activeNudge.title, lang),
       };
     }
-    
-    return {
+
+    const filteredState = {
       ...state,
       reminders: translatedReminders,
       activeNudge: translatedActiveNudge,
     };
+    return filterRemindersByFrequency(filteredState);
   } catch (err) {
     console.error("Failed to translate state:", err);
-    return state;
+    return filterRemindersByFrequency(state);
   }
+}
+
+function filterRemindersByFrequency(state: AppState): AppState {
+  const now = new Date();
+  const dayIndex = now.getDay();
+  const dayMap = { 0: "sun", 1: "mon", 2: "tue", 3: "wed", 4: "thu", 5: "fri", 6: "sat" };
+  const currentDay = dayMap[dayIndex];
+
+  const filtered = state.reminders.filter((r) => {
+    switch (r.frequency) {
+      case "once":
+        return !r.acknowledged;
+      case "daily":
+        return true;
+      case "weekly":
+        return dayIndex >= 1 && dayIndex <= 5;
+      case "mon":
+      case "tue":
+      case "wed":
+      case "thu":
+      case "fri":
+      case "sat":
+      case "sun":
+        return currentDay === r.frequency;
+      default:
+        return true;
+    }
+  });
+
+  return { ...state, reminders: filtered };
 }
 
 async function getRequestState(req: express.Request): Promise<{ state: AppState; userId: string | null }> {
@@ -553,35 +621,38 @@ app.post("/api/state/reset", async (req, res) => {
 });
 
 app.post("/api/reminders", async (req, res) => {
-  const { state, userId } = await getRequestState(req);
-  const { title, time, icon } = req.body;
-  if (!title || !time || !icon) {
-    return res.status(400).json({ error: "Missing required fields: title, time, icon" });
-  }
+   const { state, userId } = await getRequestState(req);
+   const { title, time, icon, frequency } = req.body;
+   if (!title || !time || !icon) {
+     return res.status(400).json({ error: "Missing required fields: title, time, icon" });
+   }
 
-  // Validate 15 minutes event distance to avoid overwhelming the patient
-  const newMinutes = parseTimeToMinutes(time);
-  const conflict = state.reminders.find(r => {
-    if (r.acknowledged) return false; // completed tasks don't overlap/overwhelm
-    const existingMinutes = parseTimeToMinutes(r.time);
-    const diff = Math.abs(newMinutes - existingMinutes);
-    return diff < 15;
-  });
+   const reminderFrequency: ReminderFrequency = (frequency && ["once","daily","weekly","mon","tue","wed","thu","fri","sat","sun"].includes(frequency)) ? frequency : "daily";
 
-  if (conflict) {
-    return res.status(400).json({
-      error: `Scheduling Conflict! A pending task ("${conflict.title}" at ${conflict.time}) is within 15 minutes of this time. Please select a time at least 15 minutes apart to avoid overwhelming ${state.patientName || "Mama Ngozi"}.`
-    });
-  }
+   // Validate 15 minutes event distance to avoid overwhelming the patient
+   const newMinutes = parseTimeToMinutes(time);
+   const conflict = state.reminders.find(r => {
+     if (r.acknowledged) return false; // completed tasks don't overlap/overwhelm
+     const existingMinutes = parseTimeToMinutes(r.time);
+     const diff = Math.abs(newMinutes - existingMinutes);
+     return diff < 15;
+   });
 
-  const newReminder: Reminder = {
-    id: `rem-${Date.now()}`,
-    title,
-    time,
-    icon,
-    acknowledged: false,
-    acknowledgedAt: null,
-  };
+   if (conflict) {
+     return res.status(400).json({
+       error: `Scheduling Conflict! A pending task ("${conflict.title}" at ${conflict.time}) is within 15 minutes of this time. Please select a time at least 15 minutes apart to avoid overwhelming ${state.patientName || "Mama Ngozi"}.`
+     });
+   }
+
+   const newReminder: Reminder = {
+     id: `rem-${Date.now()}`,
+     title,
+     time,
+     icon,
+     acknowledged: false,
+     acknowledgedAt: null,
+     frequency: reminderFrequency,
+   };
 
   state.reminders.push(newReminder);
   await saveRequestState(req, state, userId);
@@ -605,10 +676,15 @@ app.post("/api/reminders/:id/acknowledge", async (req, res) => {
 
   reminder.acknowledged = true;
   reminder.acknowledgedAt = acknowledgedAt || new Date().toLocaleTimeString("en-US", { hour: '2-digit', minute: '2-digit' });
-  
+
   // If this was the active nudge, clear it
   if (state.activeNudge && state.activeNudge.id === id) {
     state.activeNudge = null;
+  }
+
+  // Remove "once" reminders after acknowledgment so they don't show again
+  if (reminder.frequency === "once") {
+    state.reminders = state.reminders.filter(r => r.id !== id);
   }
 
   await saveRequestState(req, state, userId);
@@ -618,27 +694,32 @@ app.post("/api/reminders/:id/acknowledge", async (req, res) => {
 
 // Sends a custom nudge (immediate notification simulation)
 app.post("/api/nudge", async (req, res) => {
-  const { state, userId } = await getRequestState(req);
-  const { title, icon } = req.body;
-  
-  if (!title) {
-    return res.status(400).json({ error: "Title is required for a nudge" });
-  }
+   const { state, userId } = await getRequestState(req);
+   const { title, icon, frequency } = req.body;
+   
+   if (!title) {
+     return res.status(400).json({ error: "Title is required for a nudge" });
+   }
 
-  const nudgeReminder: Reminder = {
-    id: `nudge-${Date.now()}`,
-    title,
-    time: "Now",
-    icon: icon || "bell",
-    acknowledged: false,
-    acknowledgedAt: null,
-  };
+   const nudgeFrequency: ReminderFrequency = (frequency && ["once","daily","weekly","mon","tue","wed","thu","fri","sat","sun"].includes(frequency)) ? frequency : "daily";
 
-  state.activeNudge = nudgeReminder;
-  await saveRequestState(req, state, userId);
-  const translated = await getTranslatedState(state);
-  res.json({ success: true, state: translated });
-});
+   const frequencyLabel = nudgeFrequency === "daily" ? "daily" : nudgeFrequency === "once" ? "one-time" : nudgeFrequency;
+
+   const nudgeReminder: Reminder = {
+     id: `nudge-${Date.now()}`,
+     title: `[${frequencyLabel}] ${title}`,
+     time: "Now",
+     icon: icon || "bell",
+     acknowledged: false,
+     acknowledgedAt: null,
+     frequency: nudgeFrequency,
+   };
+
+   state.activeNudge = nudgeReminder;
+   await saveRequestState(req, state, userId);
+   const translated = await getTranslatedState(state);
+   res.json({ success: true, state: translated });
+ });
 
 app.post("/api/nudge/clear", async (req, res) => {
   const { state, userId } = await getRequestState(req);
@@ -883,6 +964,19 @@ app.post("/api/tts", async (req, res) => {
       res.status(500).json({ error: "Could not retrieve audio content from Gemini" });
     }
   } catch (error: any) {
+    const isQuotaExceeded =
+      error.status === 429 ||
+      (error.message && (error.message.includes("RESOURCE_EXHAUSTED") || error.message.includes("quota")));
+    if (isQuotaExceeded) {
+      console.warn("Gemini TTS quota exceeded, attempting Mistral fallback");
+      if (lang === "english" || !lang) {
+        const mistralAudio = await tryMistralTTS(text);
+        if (mistralAudio) {
+          return res.json({ audio: mistralAudio, quotaExceeded: true });
+        }
+      }
+      return res.json({ audio: "", fallbackUnavailable: true });
+    }
     console.error("Gemini TTS API error:", error);
     res.status(500).json({ error: error.message || "An error occurred with Gemini TTS generation" });
   }

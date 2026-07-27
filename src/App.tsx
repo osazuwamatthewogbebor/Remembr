@@ -7,7 +7,7 @@ import WhoAmIScreen from "./components/WhoAmIScreen";
 import CaregiverDashboard from "./components/CaregiverDashboard";
 import TakeoverModal from "./components/TakeoverModal";
 import AuthOnboarding from "./components/AuthOnboarding";
-import { AppState, Reminder, ReminderIcon } from "./types";
+import { AppState, Reminder, ReminderIcon, ReminderFrequency } from "./types";
 import { Heart, User, Sparkles, BookOpen, ChevronRight, Activity, ArrowRight, Home, Users, MapPin, Lock, ShieldAlert } from "lucide-react";
 import { Language, adjustTimeByHours } from "./utils/translations";
 
@@ -82,19 +82,17 @@ export default function App() {
       navigator.geolocation.getCurrentPosition(
         (position) => {
           const { latitude, longitude } = position.coords;
-          // Lagos, Nigeria is at approx 3.3792° E
           const lagosLongitude = 3.3792;
           const diff = longitude - lagosLongitude;
-          // Every 15 degrees longitude is 1 hour difference
           const calculatedShift = Math.round(diff / 15);
           setHourShift(calculatedShift);
-          setLocationName(`Lat: ${latitude.toFixed(2)}, Lng: ${longitude.toFixed(2)}`);
+          setLocationName(`Lat: ${latitude.toFixed(4)}, Lng: ${longitude.toFixed(4)}`);
           console.log(`Detected geolocation: Lat ${latitude}, Lng ${longitude}. Hour shift relative to Lagos: ${calculatedShift}`);
         },
         (err) => {
           console.warn("Geolocation access failed or denied, using default timezone:", err);
         },
-        { enableHighAccuracy: true, timeout: 5000 }
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 }
       );
     }
   }, []);
@@ -319,7 +317,7 @@ export default function App() {
       const response = await fetchWithAuth("/api/state");
       if (response.ok) {
         const data = await response.json();
-        if (isMounted.current) {
+        if (isMounted.current && !isMutating) {
           setAppState(data);
         }
       }
@@ -332,11 +330,14 @@ export default function App() {
     }
   };
 
+  const [isMutating, setIsMutating] = useState(false);
+
   const handleDismissTakeover = () => {
     setCurrentTakeover(null);
   };
 
   const handleAcknowledge = async (id: string) => {
+    setIsMutating(true);
     try {
       const response = await fetchWithAuth(`/api/reminders/${id}/acknowledge`, {
         method: "POST",
@@ -349,7 +350,6 @@ export default function App() {
         const data = await response.json();
         setAppState(data.state);
         setCurrentTakeover(null);
-        // Safely clear this reminder from triggeredAlerts local state so it won't re-trigger
         setTriggeredAlerts((prev) => {
           const updated = { ...prev };
           delete updated[id];
@@ -358,15 +358,18 @@ export default function App() {
       }
     } catch (err) {
       console.error("Failed to acknowledge reminder:", err);
+    } finally {
+      setIsMutating(false);
     }
   };
 
-  const handleAddReminder = async (title: string, time: string, icon: ReminderIcon) => {
+  const handleAddReminder = async (title: string, time: string, icon: ReminderIcon, frequency: ReminderFrequency = "daily") => {
+    setIsMutating(true);
     try {
       const response = await fetchWithAuth("/api/reminders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, time, icon }),
+        body: JSON.stringify({ title, time, icon, frequency }),
       });
       if (response.ok) {
         const data = await response.json();
@@ -378,10 +381,13 @@ export default function App() {
     } catch (err: any) {
       console.error("Failed to add reminder:", err);
       throw err;
+    } finally {
+      setIsMutating(false);
     }
   };
 
   const handleClearAlert = async () => {
+    setIsMutating(true);
     try {
       const response = await fetchWithAuth("/api/state/alert/clear", {
         method: "POST",
@@ -392,10 +398,13 @@ export default function App() {
       }
     } catch (err) {
       console.error("Failed to clear active alert:", err);
+    } finally {
+      setIsMutating(false);
     }
   };
 
   const handleTriggerHelp = async (locationStr: string) => {
+    setIsMutating(true);
     try {
       const response = await fetchWithAuth("/api/state/alert", {
         method: "POST",
@@ -411,10 +420,13 @@ export default function App() {
       }
     } catch (err) {
       console.error("Failed to trigger SOS help alert:", err);
+    } finally {
+      setIsMutating(false);
     }
   };
 
   const handleSendNudge = async (title: string, icon: ReminderIcon) => {
+    setIsMutating(true);
     try {
       const response = await fetchWithAuth("/api/nudge", {
         method: "POST",
@@ -427,10 +439,13 @@ export default function App() {
       }
     } catch (err) {
       console.error("Failed to send nudge:", err);
+    } finally {
+      setIsMutating(false);
     }
   };
 
   const handleResetState = async () => {
+    setIsMutating(true);
     try {
       const response = await fetchWithAuth("/api/state/reset", {
         method: "POST",
@@ -439,15 +454,17 @@ export default function App() {
         const data = await response.json();
         setAppState(data);
         setCurrentTakeover(null);
-        // Clear all local scheduled alert states on reset
         setTriggeredAlerts({});
       }
     } catch (err) {
       console.error("Failed to reset state:", err);
+    } finally {
+      setIsMutating(false);
     }
   };
 
   const handleUpdateLanguage = async (newLang: Language) => {
+    setIsMutating(true);
     try {
       const response = await fetchWithAuth("/api/state/language", {
         method: "POST",
@@ -460,6 +477,8 @@ export default function App() {
       }
     } catch (err) {
       console.error("Failed to update language:", err);
+    } finally {
+      setIsMutating(false);
     }
   };
 
@@ -470,6 +489,7 @@ export default function App() {
     patientPhotoBase64?: string | null;
     identityAnchorVoiceBase64?: string | null;
   }) => {
+    setIsMutating(true);
     try {
       const response = await fetchWithAuth("/api/state/settings", {
         method: "POST",
@@ -482,10 +502,13 @@ export default function App() {
       }
     } catch (err) {
       console.error("Failed to update general settings:", err);
+    } finally {
+      setIsMutating(false);
     }
   };
 
   const handleUpdateReminderVoice = async (id: string, voiceBase64: string | null) => {
+    setIsMutating(true);
     try {
       const response = await fetchWithAuth(`/api/reminders/${id}/voice`, {
         method: "POST",
@@ -498,10 +521,13 @@ export default function App() {
       }
     } catch (err) {
       console.error("Failed to update reminder voice:", err);
+    } finally {
+      setIsMutating(false);
     }
   };
 
   const handleUpdateContactVoice = async (id: string, voiceBase64: string | null) => {
+    setIsMutating(true);
     try {
       const response = await fetchWithAuth(`/api/contacts/${id}/voice`, {
         method: "POST",
@@ -514,6 +540,8 @@ export default function App() {
       }
     } catch (err) {
       console.error("Failed to update contact voice:", err);
+    } finally {
+      setIsMutating(false);
     }
   };
 
@@ -523,6 +551,7 @@ export default function App() {
     voiceIntro: string,
     avatarBase64: string | null
   ) => {
+    setIsMutating(true);
     try {
       const response = await fetchWithAuth("/api/contacts", {
         method: "POST",
@@ -539,10 +568,13 @@ export default function App() {
     } catch (err: any) {
       console.error("Failed to add contact:", err);
       throw err;
+    } finally {
+      setIsMutating(false);
     }
   };
 
   const handleDeleteContact = async (id: string) => {
+    setIsMutating(true);
     try {
       const response = await fetchWithAuth(`/api/contacts/${id}`, {
         method: "DELETE",
@@ -553,10 +585,13 @@ export default function App() {
       }
     } catch (err) {
       console.error("Failed to delete contact:", err);
+    } finally {
+      setIsMutating(false);
     }
   };
 
   const handleSaveVoiceJournal = async (audioBase64: string) => {
+    setIsMutating(true);
     try {
       const response = await fetchWithAuth("/api/voice-journals", {
         method: "POST",
@@ -573,10 +608,13 @@ export default function App() {
     } catch (err: any) {
       console.error("Failed to upload voice journal:", err);
       throw err;
+    } finally {
+      setIsMutating(false);
     }
   };
 
   const handleBookRide = async (provider: "Uber" | "Bolt", destination: string) => {
+    setIsMutating(true);
     try {
       const response = await fetchWithAuth("/api/state/ride-request", {
         method: "POST",
@@ -589,6 +627,8 @@ export default function App() {
       }
     } catch (err) {
       console.error("Failed to post ride request:", err);
+    } finally {
+      setIsMutating(false);
     }
   };
 
@@ -893,6 +933,7 @@ export default function App() {
                 preferredLanguage={appState.preferredLanguage || "english"}
                 onBookRide={handleBookRide}
                 rideRequests={appState.rideRequests || []}
+                onTriggerHelp={handleTriggerHelp}
               />
             )}
 

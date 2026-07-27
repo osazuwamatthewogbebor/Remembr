@@ -1,5 +1,7 @@
 export type ReminderIcon = 'pill' | 'water' | 'person' | 'food' | 'phone' | 'heart' | 'clock';
 
+export type ReminderFrequency = "once" | "daily" | "weekly" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+
 export interface Reminder {
   id: string;
   title: string;
@@ -8,6 +10,7 @@ export interface Reminder {
   acknowledged: boolean;
   acknowledgedAt: string | null;
   voiceBase64?: string; // Caregiver's custom recorded voice
+  frequency: ReminderFrequency;
 }
 
 export interface Contact {

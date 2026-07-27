@@ -256,17 +256,17 @@ export default function PatientHome({
     const sound = playEmergencyAlertSound();
     
     let locationStr = "Surulere, Lagos"; // Fallback
-    try {
-      if ("geolocation" in navigator) {
-        const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-          navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 4000 });
-        });
-        const { latitude, longitude } = position.coords;
-        locationStr = `Lat: ${latitude.toFixed(4)}, Lng: ${longitude.toFixed(4)}`;
-      }
-    } catch (e) {
-      console.warn("Could not retrieve precise coordinates for SOS:", e);
-    }
+try {
+       if ("geolocation" in navigator) {
+         const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+           navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 10000, maximumAge: 300000, enableHighAccuracy: true });
+         });
+         const { latitude, longitude } = position.coords;
+         locationStr = `Lat: ${latitude.toFixed(4)}, Lng: ${longitude.toFixed(4)}`;
+       }
+     } catch (e) {
+       console.warn("Could not retrieve precise coordinates for SOS:", e);
+     }
     
     try {
       if (onTriggerHelp) {

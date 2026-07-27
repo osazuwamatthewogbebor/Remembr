@@ -10,6 +10,7 @@ interface WhereAmIScreenProps {
   preferredLanguage: Language;
   onBookRide?: (provider: "Uber" | "Bolt", destination: string) => Promise<void>;
   rideRequests?: any[];
+  onTriggerHelp?: (location: string) => Promise<void>;
 }
 
 export default function WhereAmIScreen({
@@ -19,6 +20,7 @@ export default function WhereAmIScreen({
   preferredLanguage,
   onBookRide,
   rideRequests,
+  onTriggerHelp,
 }: WhereAmIScreenProps) {
   const [isLoadingLocation, setIsLoadingLocation] = useState(false);
   const [approxArea, setApproxArea] = useState<string | null>(null);
@@ -158,29 +160,29 @@ export default function WhereAmIScreen({
       return;
     }
 
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const { latitude, longitude } = position.coords;
-        const areaStr = `Surulere, Lagos (Lat: ${latitude.toFixed(4)}, Lng: ${longitude.toFixed(4)})`;
-        setApproxArea(areaStr);
-        setIsLoadingLocation(false);
-        const speakLoc = preferredLanguage === "english" 
-          ? `You are safely near Surulere, in Lagos.`
-          : preferredLanguage === "hausa" 
-            ? `Kuna nan kusa da Surulere, a Lagos.`
-            : preferredLanguage === "igbo"
-              ? `Ị nọ nso na Surulere, na Lagos.`
-              : `O wa lailewu nitosi Surulere, ni Lagos.`;
-        speakAndTrack(speakLoc);
-      },
-      (error) => {
-        console.warn("Geolocation denied or error, using default Lagos demo fallback:", error);
-        setApproxArea(currentLabel.fallbackArea);
-        setIsLoadingLocation(false);
-        speakAndTrack(currentLabel.fallbackDesc);
-      },
-      { timeout: 8000 }
-    );
+navigator.geolocation.getCurrentPosition(
+       (position) => {
+         const { latitude, longitude } = position.coords;
+         const areaStr = `Surulere, Lagos (Lat: ${latitude.toFixed(4)}, Lng: ${longitude.toFixed(4)})`;
+         setApproxArea(areaStr);
+         setIsLoadingLocation(false);
+         const speakLoc = preferredLanguage === "english" 
+           ? `You are safely near Surulere, in Lagos.`
+           : preferredLanguage === "hausa" 
+             ? `Kuna nan kusa da Surulere, a Lagos.`
+             : preferredLanguage === "igbo"
+               ? `Ị nọ nso na Surulere, na Lagos.`
+               : `O wa lailewu nitosi Surulere, ni Lagos.`;
+         speakAndTrack(speakLoc);
+       },
+       (error) => {
+         console.warn("Geolocation denied or error, using default Lagos demo fallback:", error);
+         setApproxArea(currentLabel.fallbackArea);
+         setIsLoadingLocation(false);
+         speakAndTrack(currentLabel.fallbackDesc);
+       },
+       { timeout: 10000, maximumAge: 300000, enableHighAccuracy: true }
+     );
   };
 
   const handleShowHome = () => {
@@ -207,14 +209,9 @@ export default function WhereAmIScreen({
     speakAndTrack(currentLabel.alertingText);
 
     try {
-      await fetch("/api/state/alert", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: `URGENT SOS! Patient needs help near: ${approxArea || "Surulere, Lagos"}`,
-          location: approxArea || "Surulere, Lagos",
-        }),
-      });
+      if (onTriggerHelp) {
+        await onTriggerHelp(approxArea || "Surulere, Lagos");
+      }
     } catch (e) {
       console.error("Alert failed to broadcast:", e);
     }
