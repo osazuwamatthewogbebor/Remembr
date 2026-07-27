@@ -108,10 +108,27 @@ export async function createProfile(email: string, password: string, options: Pa
 
   if (supabase) {
     try {
-      const payload = {
-        id: `profile-${Math.random().toString(36).slice(2, 10)}`,
+      const { data, error } = await supabase.auth.signUp({
         email: normalizedEmail,
         password,
+        options: {
+          data: {
+            caregiver_name: options.caregiverName || null,
+            patient_name: options.patientName || null,
+            home_address: options.homeAddress || null,
+            passcode: options.passcode || null,
+          },
+        },
+      });
+
+      if (error) throw error;
+      if (!data.user) throw new Error("Signup failed: no user returned");
+
+      const userId = data.user.id;
+
+      const profilePayload = {
+        id: userId,
+        email: normalizedEmail,
         caregiver_name: options.caregiverName || null,
         patient_name: options.patientName || null,
         home_address: options.homeAddress || null,
@@ -119,15 +136,13 @@ export async function createProfile(email: string, password: string, options: Pa
         created_at: new Date().toISOString(),
       };
 
-      const tables = ["profiles", "users"] as const;
-      for (const table of tables) {
-        const { data, error } = await supabase.from(table).insert(payload).select("id").single();
-        if (!error && data) {
-          return { id: data.id, token: `supabase-token-${data.id}` };
-        }
-      }
-    } catch (err) {
-      console.warn("Supabase profile creation failed, falling back to local storage:", err);
+      const { error: profileError } = await supabase.from("profiles").upsert(profilePayload, { onConflict: "email" });
+      if (profileError) console.warn("Profile upsert failed:", profileError.message);
+
+      const token = data.session?.access_token || `supabase-token-${userId}`;
+      return { id: userId, token };
+    } catch (err: any) {
+      console.warn("Supabase auth signup failed, falling back to local storage:", err?.message || err);
     }
   }
 
@@ -140,20 +155,31 @@ export async function verifyProfile(email: string, password: string): Promise<{ 
 
   if (supabase) {
     try {
-      const tables = ["profiles", "users"] as const;
-      for (const table of tables) {
-        const { data, error } = await supabase
-          .from(table)
-          .select("id, email, password")
-          .eq("email", normalizedEmail)
-          .maybeSingle();
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: normalizedEmail,
+        password,
+      });
 
-        if (!error && data && data.password === password) {
-          return { id: data.id, token: `supabase-token-${data.id}` };
-        }
-      }
-    } catch (err) {
-      console.warn("Supabase profile lookup failed, falling back to local storage:", err);
+      if (error) throw error;
+      if (!data.user) return null;
+
+      const userId = data.user.id;
+      const token = data.session?.access_token || `supabase-token-${userId}`;
+
+      const profilePayload = {
+        id: userId,
+        email: normalizedEmail,
+        caregiver_name: data.user.user_metadata?.caregiver_name || null,
+        patient_name: data.user.user_metadata?.patient_name || null,
+        home_address: data.user.user_metadata?.home_address || null,
+        passcode: data.user.user_metadata?.passcode || null,
+      };
+      const { error: profileError } = await supabase.from("profiles").upsert(profilePayload, { onConflict: "email" });
+      if (profileError) console.warn("Profile upsert failed:", profileError.message);
+
+      return { id: userId, token };
+    } catch (err: any) {
+      console.warn("Supabase auth signin failed:", err?.message || err);
     }
   }
 
@@ -170,6 +196,11 @@ export function createPairing(ownerId: string): string {
   };
   writeDataStore(store);
   return code;
+}
+
+// Returns all locally-stored user IDs (used by device pairing lookup when Supabase isn't configured)
+export function getAllLocalUserIds(): string[] {
+  return Object.keys(readDataStore().users);
 }
 
 export function resolvePairingOwner(code: string): string | null {
@@ -325,6 +356,21 @@ export async function verifyUserToken(token: string): Promise<string | null> {
 
   if (token.startsWith("local-token-")) {
     return token.replace("local-token-", "");
+  }
+
+  if (token.startsWith("supabase-token-")) {
+    const userId = token.replace("supabase-token-", "");
+    const supabase = getSupabase();
+    if (!supabase) return null;
+    try {
+      const { data, error } = await supabase.auth.getUser(userId);
+      if (!error && data.user) return data.user.id;
+    } catch (err) {
+      console.warn("Supabase admin user lookup failed:", err);
+    }
+    const { data: profile } = await supabase.from("profiles").select("id").eq("id", userId).maybeSingle();
+    if (profile) return userId;
+    return null;
   }
 
   const supabase = getSupabase();

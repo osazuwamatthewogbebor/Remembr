@@ -5,7 +5,7 @@ import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Modality } from "@google/genai";
 import dotenv from "dotenv";
 import { AppState, Reminder, Contact } from "./src/types";
-import { loadUserState, saveUserState, verifyUserToken, getDefaultOnboardedState, getSupabase, createProfile, verifyProfile } from "./server/db";
+import { getAllLocalUserIds, loadUserState, saveUserState, verifyUserToken, getDefaultOnboardedState, getSupabase, createProfile, verifyProfile } from "./server/db";
 
 // Load environment variables
 dotenv.config();
@@ -158,6 +158,15 @@ function saveState(state: AppState) {
   } catch (err) {
     console.error("Failed to save store:", err);
   }
+}
+
+function getDeviceCode(userId: string): string {
+  let hash = 0;
+  for (let i = 0; i < userId.length; i++) {
+    hash = userId.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  const code = Math.abs(hash) % 900000 + 100000;
+  return code.toString();
 }
 
 const translationCache: Record<string, Record<string, string>> = {};
@@ -325,15 +334,6 @@ app.get("/api/caregiver/wisdom", async (req, res) => {
   }
 });
 
-function getDeviceCode(userId: string): string {
-  let hash = 0;
-  for (let i = 0; i < userId.length; i++) {
-    hash = userId.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  const code = Math.abs(hash) % 900000 + 100000;
-  return code.toString();
-}
-
 app.get("/api/device/code", async (req, res) => {
   const { userId } = await getRequestState(req);
   if (!userId) {
@@ -348,7 +348,6 @@ app.post("/api/device/setup", async (req, res) => {
     return res.status(400).json({ error: "Code is required" });
   }
 
-  // Demo mode setup code
   if (code === "123456" || code === "482910") {
     const state = loadState();
     return res.json({
@@ -362,10 +361,7 @@ app.post("/api/device/setup", async (req, res) => {
   const supabase = getSupabase();
   if (supabase) {
     try {
-      const { data, error } = await supabase
-        .from("states")
-        .select("user_id, state");
-      
+      const { data, error } = await supabase.from("states").select("user_id, state");
       if (!error && data) {
         for (const row of data) {
           if (row.user_id && getDeviceCode(row.user_id) === code) {
@@ -380,6 +376,19 @@ app.post("/api/device/setup", async (req, res) => {
       }
     } catch (err) {
       console.error("Error during device code lookup with Supabase:", err);
+    }
+  }
+
+  // Check locally-stored users (works whether Supabase is configured or not)
+  for (const userId of getAllLocalUserIds()) {
+    if (getDeviceCode(userId) === code) {
+      const state = (await loadUserState(userId)) || getDefaultOnboardedState("Mama Ngozi");
+      return res.json({
+        success: true,
+        userId,
+        token: `device-token-${userId}`,
+        state: await getTranslatedState(state)
+      });
     }
   }
 
@@ -489,7 +498,7 @@ app.post("/api/auth/signup", async (req, res) => {
       success: true,
       user: { id: session.id, email },
       token: session.token,
-      pairingCode: session.id.slice(-6).toUpperCase(),
+      pairingCode: getDeviceCode(session.id),
     });
   } catch (err: any) {
     console.error("Signup failed:", err);
@@ -514,7 +523,7 @@ app.post("/api/auth/signin", async (req, res) => {
       success: true,
       user: { id: session.id, email },
       token: session.token,
-      pairingCode: session.id.slice(-6).toUpperCase(),
+      pairingCode: getDeviceCode(session.id),
     });
   } catch (err: any) {
     console.error("Signin failed:", err);
