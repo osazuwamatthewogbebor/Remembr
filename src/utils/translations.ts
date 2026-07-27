@@ -32,6 +32,7 @@ export const translations: Record<Language, Record<string, string>> = {
     sosTitle: "GET HELP NOW",
     sosSubtitle: "Click to send emergency alert to family",
     sending: "Sending...",
+    dismiss: "Dismiss",
   },
   hausa: {
     hello: "Sannu",
@@ -96,6 +97,7 @@ export const translations: Record<Language, Record<string, string>> = {
     sosTitle: "NTA TAIMAKO UGBU A",
     sosSubtitle: "Pịa ka iziga ndị ezinụlọ ozi mberede",
     sending: "Iziga...",
+    dismiss: "Hapụ",
   },
   yoruba: {
     hello: "Pẹlẹ o",
@@ -128,6 +130,7 @@ export const translations: Record<Language, Record<string, string>> = {
     sosTitle: "GBA IRANLOWO NISINYI",
     sosSubtitle: "Tẹ lati fi ifitonileti pajawiri ranṣẹ si ẹbi",
     sending: "Fi ranṣẹ...",
+    dismiss: "Fi sile",
   },
   pidgin: {
     hello: "How far",
@@ -160,6 +163,7 @@ export const translations: Record<Language, Record<string, string>> = {
     sosTitle: "HELP ME NOW",
     sosSubtitle: "Touch here make we send emergency message to your family",
     sending: "De send...",
+    dismiss: "Dismiss",
   },
 };
 

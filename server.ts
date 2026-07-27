@@ -5,7 +5,7 @@ import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Modality } from "@google/genai";
 import dotenv from "dotenv";
 import { AppState, Reminder, Contact } from "./src/types";
-import { getAllLocalUserIds, loadUserState, saveUserState, verifyUserToken, getDefaultOnboardedState, getSupabase, createProfile, verifyProfile } from "./server/db";
+import { loadUserState, saveUserState, verifyUserToken, getDefaultOnboardedState, getSupabase, createProfile, verifyProfile } from "./server/db";
 
 // Load environment variables
 dotenv.config();
@@ -13,6 +13,10 @@ dotenv.config();
 export const app = express();
 const PORT = 5000;
 const STORE_PATH = path.join(process.cwd(), "remembr_store.json");
+
+// TTS audio cache — keyed by "text|lang", valid for 1 hour
+const ttsCache = new Map<string, { audio: string; timestamp: number }>();
+const TTS_CACHE_TTL = 60 * 60 * 1000;
 
 // Middleware
 app.use(express.json({ limit: "50mb" }));
@@ -379,20 +383,6 @@ app.post("/api/device/setup", async (req, res) => {
     }
   }
 
-  // Check locally-stored users (works whether Supabase is configured or not)
-  for (const userId of getAllLocalUserIds()) {
-    if (getDeviceCode(userId) === code) {
-      const state = (await loadUserState(userId)) || getDefaultOnboardedState("Mama Ngozi");
-      return res.json({
-        success: true,
-        userId,
-        token: `device-token-${userId}`,
-        state: await getTranslatedState(state)
-      });
-    }
-  }
-
-  // Fallback if local/demo code matches
   const fallbackCode = getDeviceCode("demo-usr-default");
   if (code === fallbackCode) {
     const state = loadState();
@@ -854,6 +844,12 @@ app.post("/api/tts", async (req, res) => {
     return res.status(400).json({ error: "Text is required for speech generation" });
   }
 
+  const cacheKey = `${text}|${lang || "english"}`;
+  const cached = ttsCache.get(cacheKey);
+  if (cached && Date.now() - cached.timestamp < TTS_CACHE_TTL) {
+    return res.json({ audio: cached.audio });
+  }
+
   try {
     let finalPrompt = `You are a warm, reassuring elder-care assistant speaking with a rich, authentic Nigerian English accent. Speak this text slowly, gently, and reassuringly: "${text}"`;
     if (lang && lang !== "english") {
@@ -881,6 +877,7 @@ app.post("/api/tts", async (req, res) => {
 
     const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
     if (base64Audio) {
+      ttsCache.set(cacheKey, { audio: base64Audio, timestamp: Date.now() });
       res.json({ audio: base64Audio });
     } else {
       res.status(500).json({ error: "Could not retrieve audio content from Gemini" });

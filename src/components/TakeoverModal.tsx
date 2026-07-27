@@ -8,10 +8,11 @@ import { Language, translations, getGreeting } from "../utils/translations";
 interface TakeoverModalProps {
   reminder: Reminder | null;
   onDone: (id: string) => void;
+  onDismiss: () => void;
   preferredLanguage: Language;
 }
 
-export default function TakeoverModal({ reminder, onDone, preferredLanguage }: TakeoverModalProps) {
+export default function TakeoverModal({ reminder, onDone, onDismiss, preferredLanguage }: TakeoverModalProps) {
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [currentAudio, setCurrentAudio] = useState<any>(null);
   const [ripples, setRipples] = useState<{ x: number; y: number; id: number }[]>([]);
@@ -195,6 +196,18 @@ export default function TakeoverModal({ reminder, onDone, preferredLanguage }: T
           ))}
           <Check className="w-8 h-8 stroke-[3]" />
           <span>{translations[preferredLanguage]["done"] || "Done ✓"}</span>
+        </button>
+      {/* Dismiss button */}
+        <button
+          id="reminder-dismiss-btn"
+          onClick={() => {
+            if (currentAudio) currentAudio.stop();
+            onDismiss();
+          }}
+          className="w-full mt-3 bg-transparent hover:bg-stone-800/50 text-stone-400 hover:text-stone-200 font-display font-bold text-lg py-3 rounded-2xl border border-stone-700 transition-all active:scale-[0.98] flex items-center justify-center gap-2"
+          style={{ minHeight: "56px" }}
+        >
+          <span>{translations[preferredLanguage]["dismiss"] || "Dismiss"}</span>
         </button>
       </div>
     </div>

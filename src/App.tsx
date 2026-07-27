@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import PhoneFrame from "./components/PhoneFrame";
 import PatientHome from "./components/PatientHome";
 import PeopleScreen from "./components/PeopleScreen";
@@ -34,6 +34,14 @@ export default function App() {
   const [patientTab, setPatientTab] = useState<"home" | "people" | "where" | "who">("home");
   const [currentTakeover, setCurrentTakeover] = useState<Reminder | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const isMounted = useRef(true);
+
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
 
   // Authentication fetch interceptor
   const fetchWithAuth = async (url: string, options: RequestInit = {}) => {
@@ -311,13 +319,21 @@ export default function App() {
       const response = await fetchWithAuth("/api/state");
       if (response.ok) {
         const data = await response.json();
-        setAppState(data);
+        if (isMounted.current) {
+          setAppState(data);
+        }
       }
     } catch (err) {
       console.error("Failed to fetch shared state:", err);
     } finally {
-      setIsLoading(false);
+      if (isMounted.current) {
+        setIsLoading(false);
+      }
     }
+  };
+
+  const handleDismissTakeover = () => {
+    setCurrentTakeover(null);
   };
 
   const handleAcknowledge = async (id: string) => {
@@ -655,6 +671,7 @@ export default function App() {
         <TakeoverModal
           reminder={currentTakeover}
           onDone={handleAcknowledge}
+          onDismiss={handleDismissTakeover}
           preferredLanguage={appState.preferredLanguage || "english"}
         />
       )}

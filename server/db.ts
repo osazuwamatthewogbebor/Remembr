@@ -66,147 +66,153 @@ function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-export function createLocalUser(email: string, password: string, options: Partial<StoredUser> = {}): { id: string; token: string } {
-  const store = readDataStore();
-  const normalizedEmail = normalizeEmail(email);
-  const existing = Object.values(store.users).find((u) => u.email.toLowerCase() === normalizedEmail);
-  if (existing) {
-    throw new Error("An account with that email already exists.");
-  }
-
-  const id = `local-${Math.random().toString(36).slice(2, 10)}`;
-  const user: StoredUser = {
-    id,
-    email: normalizedEmail,
-    password,
-    createdAt: new Date().toISOString(),
-    ...options,
-  };
-
-  store.users[id] = user;
-  writeDataStore(store);
-
-  return {
-    id,
-    token: `local-token-${id}`,
-  };
-}
-
-export function verifyLocalUser(email: string, password: string): { id: string; token: string } | null {
-  const store = readDataStore();
-  const normalizedEmail = normalizeEmail(email);
-  const user = Object.values(store.users).find((u) => u.email.toLowerCase() === normalizedEmail);
-  if (!user || user.password !== password) {
-    return null;
-  }
-  return { id: user.id, token: `local-token-${user.id}` };
-}
+// --- Local auth functions (commented out — Supabase Auth only) ---
+//
+// export function createLocalUser(email: string, password: string, options: Partial<StoredUser> = {}): { id: string; token: string } {
+//   const store = readDataStore();
+//   const normalizedEmail = normalizeEmail(email);
+//   const existing = Object.values(store.users).find((u) => u.email.toLowerCase() === normalizedEmail);
+//   if (existing) {
+//     throw new Error("An account with that email already exists.");
+//   }
+//
+//   const id = `local-${Math.random().toString(36).slice(2, 10)}`;
+//   const user: StoredUser = {
+//     id,
+//     email: normalizedEmail,
+//     password,
+//     createdAt: new Date().toISOString(),
+//     ...options,
+//   };
+//
+//   store.users[id] = user;
+//   writeDataStore(store);
+//
+//   return {
+//     id,
+//     token: `local-token-${id}`,
+//   };
+// }
+//
+// export function verifyLocalUser(email: string, password: string): { id: string; token: string } | null {
+//   const store = readDataStore();
+//   const normalizedEmail = normalizeEmail(email);
+//   const user = Object.values(store.users).find((u) => u.email.toLowerCase() === normalizedEmail);
+//   if (!user || user.password !== password) {
+//     return null;
+//   }
+//   return { id: user.id, token: `local-token-${user.id}` };
+// }
 
 export async function createProfile(email: string, password: string, options: Partial<StoredUser> = {}): Promise<{ id: string; token: string }> {
   const normalizedEmail = normalizeEmail(email);
   const supabase = getSupabase();
 
-  if (supabase) {
-    try {
-      const { data, error } = await supabase.auth.signUp({
-        email: normalizedEmail,
-        password,
-        options: {
-          data: {
-            caregiver_name: options.caregiverName || null,
-            patient_name: options.patientName || null,
-            home_address: options.homeAddress || null,
-            passcode: options.passcode || null,
-          },
-        },
-      });
+  if (!supabase) {
+    throw new Error("Supabase is not configured. Cannot create profile without Supabase.");
+  }
 
-      if (error) throw error;
-      if (!data.user) throw new Error("Signup failed: no user returned");
-
-      const userId = data.user.id;
-
-      const profilePayload = {
-        id: userId,
-        email: normalizedEmail,
+  const { data, error } = await supabase.auth.signUp({
+    email: normalizedEmail,
+    password,
+    options: {
+      data: {
         caregiver_name: options.caregiverName || null,
         patient_name: options.patientName || null,
         home_address: options.homeAddress || null,
         passcode: options.passcode || null,
-        created_at: new Date().toISOString(),
-      };
+      },
+    },
+  });
 
-      const { error: profileError } = await supabase.from("profiles").upsert(profilePayload, { onConflict: "email" });
-      if (profileError) console.warn("Profile upsert failed:", profileError.message);
+  if (error) throw error;
+  if (!data.user) throw new Error("Signup failed: no user returned");
 
-      const token = data.session?.access_token || `supabase-token-${userId}`;
-      return { id: userId, token };
-    } catch (err: any) {
-      console.warn("Supabase auth signup failed, falling back to local storage:", err?.message || err);
-    }
+  const userId = data.user.id;
+
+  if (!data.session) {
+    throw new Error("Email confirmation required. Please check your email and confirm your account before signing in.");
   }
 
-  return createLocalUser(normalizedEmail, password, options);
+  const profilePayload = {
+    id: userId,
+    email: normalizedEmail,
+    caregiver_name: options.caregiverName || null,
+    patient_name: options.patientName || null,
+    home_address: options.homeAddress || null,
+    passcode: options.passcode || null,
+    created_at: new Date().toISOString(),
+  };
+
+  const { error: profileError } = await supabase.from("profiles").upsert(profilePayload, { onConflict: "email" });
+  if (profileError) console.warn("Profile upsert failed:", profileError.message);
+
+  const token = data.session.access_token;
+  return { id: userId, token };
 }
 
 export async function verifyProfile(email: string, password: string): Promise<{ id: string; token: string } | null> {
   const normalizedEmail = normalizeEmail(email);
   const supabase = getSupabase();
 
-  if (supabase) {
-    try {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: normalizedEmail,
-        password,
-      });
-
-      if (error) throw error;
-      if (!data.user) return null;
-
-      const userId = data.user.id;
-      const token = data.session?.access_token || `supabase-token-${userId}`;
-
-      const profilePayload = {
-        id: userId,
-        email: normalizedEmail,
-        caregiver_name: data.user.user_metadata?.caregiver_name || null,
-        patient_name: data.user.user_metadata?.patient_name || null,
-        home_address: data.user.user_metadata?.home_address || null,
-        passcode: data.user.user_metadata?.passcode || null,
-      };
-      const { error: profileError } = await supabase.from("profiles").upsert(profilePayload, { onConflict: "email" });
-      if (profileError) console.warn("Profile upsert failed:", profileError.message);
-
-      return { id: userId, token };
-    } catch (err: any) {
-      console.warn("Supabase auth signin failed:", err?.message || err);
-    }
+  if (!supabase) {
+    console.warn("Supabase is not configured. Cannot verify profile without Supabase.");
+    return null;
   }
 
-  return verifyLocalUser(normalizedEmail, password);
+  try {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: normalizedEmail,
+      password,
+    });
+
+    if (error) throw error;
+    if (!data.user) return null;
+
+    const userId = data.user.id;
+    const token = data.session?.access_token || `supabase-token-${userId}`;
+
+    const profilePayload = {
+      id: userId,
+      email: normalizedEmail,
+      caregiver_name: data.user.user_metadata?.caregiver_name || null,
+      patient_name: data.user.user_metadata?.patient_name || null,
+      home_address: data.user.user_metadata?.home_address || null,
+      passcode: data.user.user_metadata?.passcode || null,
+    };
+    const { error: profileError } = await supabase.from("profiles").upsert(profilePayload, { onConflict: "email" });
+    if (profileError) console.warn("Profile upsert failed:", profileError.message);
+
+    return { id: userId, token };
+  } catch (err: any) {
+    console.warn("Supabase auth signin failed:", err?.message || err);
+    return null;
+  }
 }
 
-export function createPairing(ownerId: string): string {
-  const store = readDataStore();
-  const code = Math.random().toString(36).slice(2, 8).toUpperCase();
-  store.pairings[code] = {
-    id: code,
-    ownerId,
-    createdAt: new Date().toISOString(),
-  };
-  writeDataStore(store);
-  return code;
-}
-
-// Returns all locally-stored user IDs (used by device pairing lookup when Supabase isn't configured)
-export function getAllLocalUserIds(): string[] {
-  return Object.keys(readDataStore().users);
-}
-
-export function resolvePairingOwner(code: string): string | null {
-  const store = readDataStore();
-  return store.pairings[code]?.ownerId || null;
-}
+// --- Local pairing functions (commented out — Supabase Auth only) ---
+//
+// export function createPairing(ownerId: string): string {
+//   const store = readDataStore();
+//   const code = Math.random().toString(36).slice(2, 8).toUpperCase();
+//   store.pairings[code] = {
+//     id: code,
+//     ownerId,
+//     createdAt: new Date().toISOString(),
+//   };
+//   writeDataStore(store);
+//   return code;
+// }
+//
+// // Returns all locally-stored user IDs (used by device pairing lookup when Supabase isn't configured)
+// export function getAllLocalUserIds(): string[] {
+//   return Object.keys(readDataStore().users);
+// }
+//
+// export function resolvePairingOwner(code: string): string | null {
+//   const store = readDataStore();
+//   return store.pairings[code]?.ownerId || null;
+// }
 
 export function getSupabase(): SupabaseClient | null {
   const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
@@ -289,89 +295,65 @@ export function getDefaultOnboardedState(patientName: string, homeAddress: strin
   };
 }
 
-// Load AppState for a specific user ID using the configured backend.
+// Load AppState for a specific user ID from Supabase.
 export async function loadUserState(userId: string): Promise<AppState | null> {
   const supabase = getSupabase();
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from("states")
-        .select("state")
-        .eq("user_id", userId)
-        .single();
+  if (!supabase) return null;
 
-      if (error) {
-        if (error.code === "PGRST116") {
-          console.log(`No state record found in Supabase for user ${userId}.`);
-          return null;
-        }
-        console.error(`Failed to load state from Supabase for user ${userId}:`, error.message);
+  try {
+    const { data, error } = await supabase
+      .from("states")
+      .select("state")
+      .eq("user_id", userId)
+      .single();
+
+    if (error) {
+      if (error.code === "PGRST116") {
+        console.log(`No state record found in Supabase for user ${userId}.`);
         return null;
       }
-
-      if (data && data.state) {
-        return data.state as AppState;
-      }
-    } catch (err) {
-      console.error(`Failed to load state from Supabase for user ${userId}:`, err);
+      console.error(`Failed to load state from Supabase for user ${userId}:`, error.message);
+      return null;
     }
+
+    if (data && data.state) {
+      return data.state as AppState;
+    }
+  } catch (err) {
+    console.error(`Failed to load state from Supabase for user ${userId}:`, err);
   }
 
-  return readDataStore().states[userId] || null;
+  return null;
 }
 
-// Save AppState for a specific user ID using the configured backend.
+// Save AppState for a specific user ID using Supabase.
 export async function saveUserState(userId: string, state: AppState): Promise<boolean> {
   const supabase = getSupabase();
-  if (supabase) {
-    try {
-      const { error } = await supabase
-        .from("states")
-        .upsert({
-          user_id: userId,
-          state: state,
-          updated_at: new Date().toISOString()
-        }, { onConflict: "user_id" });
+  if (!supabase) return false;
 
-      if (error) {
-        console.error(`Failed to save state to Supabase for user ${userId}:`, error.message);
-        return false;
-      }
-      return true;
-    } catch (err) {
-      console.error(`Failed to save state to Supabase for user ${userId}:`, err);
+  try {
+    const { error } = await supabase
+      .from("states")
+      .upsert({
+        user_id: userId,
+        state: state,
+        updated_at: new Date().toISOString()
+      }, { onConflict: "user_id" });
+
+    if (error) {
+      console.error(`Failed to save state to Supabase for user ${userId}:`, error.message);
       return false;
     }
+    return true;
+  } catch (err) {
+    console.error(`Failed to save state to Supabase for user ${userId}:`, err);
+    return false;
   }
-
-  const store = readDataStore();
-  store.states[userId] = state;
-  writeDataStore(store);
-  return true;
 }
 
-// Verify a user using Supabase auth token or a simple local token format.
+// Verify a user using Supabase auth token.
 export async function verifyUserToken(token: string): Promise<string | null> {
   if (!token) return null;
-
-  if (token.startsWith("local-token-")) {
-    return token.replace("local-token-", "");
-  }
-
-  if (token.startsWith("supabase-token-")) {
-    const userId = token.replace("supabase-token-", "");
-    const supabase = getSupabase();
-    if (!supabase) return null;
-    try {
-      const { data, error } = await supabase.auth.getUser(userId);
-      if (!error && data.user) return data.user.id;
-    } catch (err) {
-      console.warn("Supabase admin user lookup failed:", err);
-    }
-    const { data: profile } = await supabase.from("profiles").select("id").eq("id", userId).maybeSingle();
-    if (profile) return userId;
-    return null;
-  }
 
   const supabase = getSupabase();
   if (!supabase) return null;
