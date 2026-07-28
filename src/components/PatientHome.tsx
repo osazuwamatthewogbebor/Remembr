@@ -3,6 +3,7 @@ import { Pill, Droplet, User, Utensils, Phone, Clock, Bell, ChevronRight, CheckC
 import { Reminder } from "../types";
 import { Language, translations, getGreeting } from "../utils/translations";
 import { playEmergencyAlertSound } from "../utils/audio";
+import { getApiUrl } from "../utils/api";
 
 interface PatientHomeProps {
   patientName: string;
@@ -190,7 +191,7 @@ export default function PatientHome({
       };
       
       const textToSpeak = texts[preferredLanguage] || texts.english;
-      const response = await fetch("/api/tts", {
+      const response = await fetch(getApiUrl("/api/tts"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: textToSpeak, lang: preferredLanguage }),

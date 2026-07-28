@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { checkIsDemoMode } from "../utils/supabaseClient";
+import { getApiUrl } from "../utils/api";
 
 import SplashStep from "./auth/SplashStep";
 import VoiceNudgeStep from "./auth/VoiceNudgeStep";
@@ -77,7 +78,7 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
     }
 
     try {
-      const response = await fetch("/api/device/setup", {
+      const response = await fetch(getApiUrl("/api/device/setup"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code: setupCode }),
@@ -183,7 +184,7 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
 
       if (isSignUp) {
         try {
-          const onboardResponse = await fetch("/api/state/onboard", {
+          const onboardResponse = await fetch(getApiUrl("/api/state/onboard"), {
             method: "POST",
             headers: {
               "Content-Type": "application/json",

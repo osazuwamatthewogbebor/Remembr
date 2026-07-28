@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { Reminder, ReminderIcon, ReminderFrequency, Contact, ActiveAlert, VoiceJournal, RideRequest } from "../types";
 import { Language } from "../utils/translations";
+import { getApiUrl } from "../utils/api";
 import CaregiverVoiceRecorder from "./CaregiverVoiceRecorder";
 import { playEmergencyAlertSound, playTtsText } from "../utils/audio";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
@@ -195,7 +196,7 @@ export default function CaregiverDashboard({
   const fetchDailyWisdom = async () => {
     setIsLoadingWisdom(true);
     try {
-      const res = await fetch("/api/caregiver/wisdom");
+      const res = await fetch(getApiUrl("/api/caregiver/wisdom"));
       if (res.ok) {
         const data = await res.json();
         setDailyWisdom(data.wisdom);

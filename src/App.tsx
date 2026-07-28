@@ -22,6 +22,7 @@ import { useSettings } from "./hooks/useSettings";
 import { usePasscode } from "./hooks/usePasscode";
 import { useGeolocation } from "./hooks/useGeolocation";
 import { useTakeover } from "./hooks/useTakeover";
+import { getApiUrl } from "./utils/api";
 
 export default function App() {
   const authHook = useAuth();
@@ -32,6 +33,8 @@ export default function App() {
     return localStorage.getItem("remembr_is_loved_one_device") === "true" ? "patient" : "landing";
   });
   const [patientTab, setPatientTab] = React.useState<"home" | "people" | "where" | "who">("home");
+
+import { getApiUrl } from "./utils/api";
 
   const fetchWithAuth = useCallback(async (url: string, options: RequestInit = {}) => {
     const headers = {
@@ -47,7 +50,7 @@ export default function App() {
       }
     }
 
-    return fetch(url, {
+    return fetch(getApiUrl(url), {
       ...options,
       headers,
     });
