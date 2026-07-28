@@ -406,9 +406,42 @@ export default function App() {
           delete updated[id];
           return updated;
         });
+      } else if (skippedToDemo && !authSession) {
+        setAppState((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            reminders: prev.reminders.map((r) =>
+              r.id === id ? { ...r, acknowledged: true, acknowledgedAt: new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) } : r
+            ),
+          };
+        });
+        setCurrentTakeover(null);
+        setTriggeredAlerts((prev) => {
+          const updated = { ...prev };
+          delete updated[id];
+          return updated;
+        });
       }
     } catch (err) {
       console.error("Failed to acknowledge reminder:", err);
+      if (skippedToDemo && !authSession) {
+        setAppState((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            reminders: prev.reminders.map((r) =>
+              r.id === id ? { ...r, acknowledged: true, acknowledgedAt: new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) } : r
+            ),
+          };
+        });
+        setCurrentTakeover(null);
+        setTriggeredAlerts((prev) => {
+          const updated = { ...prev };
+          delete updated[id];
+          return updated;
+        });
+      }
     } finally {
       setIsMutating(false);
     }
@@ -763,10 +796,10 @@ export default function App() {
           {/* Pulsing and glowing ambient logo wrapper */}
           <div className="relative w-28 h-28 mx-auto mb-2">
             {/* Ambient pulsing layers */}
-            <div className="absolute inset-0 rounded-[32px] bg-amber-500/10 animate-ping opacity-60" style={{ animationDuration: '3s' }} />
-            <div className="absolute inset-0 rounded-[32px] bg-amber-500/15 animate-pulse scale-110" />
+            <div className="absolute inset-0 rounded-4xl bg-amber-500/10 animate-ping opacity-60" style={{ animationDuration: '3s' }} />
+            <div className="absolute inset-0 rounded-4xl bg-amber-500/15 animate-pulse scale-110" />
             {/* Primary badge */}
-            <div className="absolute inset-2 bg-gradient-to-tr from-amber-500 to-amber-600 text-white rounded-[24px] flex items-center justify-center shadow-[0_10px_30px_rgba(245,158,11,0.3)] transform rotate-3">
+            <div className="absolute inset-2 bg-linear-to-tr from-amber-500 to-amber-600 text-white rounded-3xl flex items-center justify-center shadow-[0_10px_30px_rgba(245,158,11,0.3)] transform rotate-3">
               <Sparkles size={48} className="animate-pulse" />
             </div>
           </div>
@@ -887,7 +920,7 @@ export default function App() {
               <ShieldAlert size={28} />
             </div>
             <h3 className="text-lg font-display font-bold tracking-tight">Enter Caregiver Code</h3>
-            <p className="text-xs text-stone-400 mt-1 max-w-[240px] leading-relaxed">
+            <p className="text-xs text-stone-400 mt-1 max-w-60 leading-relaxed">
               Please enter your PIN code to access configuration options.
             </p>
 
@@ -919,7 +952,7 @@ export default function App() {
 
           {/* Keypad Grid */}
           <div className="mb-6 space-y-3">
-            <div className="grid grid-cols-3 gap-3 max-w-[280px] mx-auto">
+            <div className="grid grid-cols-3 gap-3 max-w-70 mx-auto">
               {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((num) => (
                 <button
                   key={num}
@@ -975,13 +1008,13 @@ export default function App() {
 
           {/* Logo Brand area */}
           <div className="my-auto text-center py-8">
-            <div className="w-20 h-20 bg-amber-500 text-white rounded-[24px] flex items-center justify-center mx-auto mb-4 shadow-md rotate-3">
+            <div className="w-20 h-20 bg-amber-500 text-white rounded-3xl flex items-center justify-center mx-auto mb-4 shadow-md rotate-3">
               <Sparkles size={40} className="animate-pulse" />
             </div>
             <h1 className="text-4xl font-display font-extrabold text-stone-900 tracking-tight">
               Remembr
             </h1>
-            <p className="text-lg text-stone-500 mt-2 max-w-[280px] mx-auto leading-relaxed">
+            <p className="text-lg text-stone-500 mt-2 max-w-70 mx-auto leading-relaxed">
               Dignified connection & simple memory-support for your loved ones.
             </p>
           </div>
@@ -1009,7 +1042,7 @@ export default function App() {
                   <h3 className="text-lg font-display font-bold text-stone-900 group-hover:text-amber-800">
                     Loved One View
                   </h3>
-                  <p className="text-stone-500 text-sm mt-0.5 max-w-[200px]">
+                  <p className="text-stone-500 text-sm mt-0.5 max-w-50">
                     Open the simple, high-contrast daily support experience.
                   </p>
                 </div>
@@ -1033,7 +1066,7 @@ export default function App() {
                   <h3 className="text-lg font-display font-bold text-stone-900 group-hover:text-emerald-800">
                     Caregiver View
                   </h3>
-                  <p className="text-stone-500 text-sm mt-0.5 max-w-[200px]">
+                  <p className="text-stone-500 text-sm mt-0.5 max-w-50">
                     Open the management view and unlock caregiver controls.
                   </p>
                 </div>

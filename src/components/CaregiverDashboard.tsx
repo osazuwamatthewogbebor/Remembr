@@ -599,7 +599,7 @@ export default function CaregiverDashboard({
         {activeTab === "reminders" && (
           <div id="caregiver-tasks-tab" className="space-y-6 animate-fadeIn">
             {/* Motivation Banner */}
-            <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/60 rounded-2xl p-4 flex items-start gap-3.5 relative overflow-hidden">
+            <div className="bg-linear-to-r from-amber-50 to-orange-50 border border-amber-200/60 rounded-2xl p-4 flex items-start gap-3.5 relative overflow-hidden">
               <div className="text-amber-500 mt-0.5 shrink-0">
                 <Sparkles size={18} className="animate-pulse" />
               </div>
@@ -687,7 +687,7 @@ export default function CaregiverDashboard({
                   <p className="text-xs text-stone-500">No voice diary logs uploaded yet.</p>
                 </div>
               ) : (
-                <div className="space-y-2.5 max-h-[220px] overflow-y-auto pr-1">
+                <div className="space-y-2.5 max-h-55 overflow-y-auto pr-1">
                   {voiceJournals.map((journal) => {
                     const isDemo = journal.id === "vj-demo";
                     const isPlaying = playingJournalId === journal.id;
@@ -1424,7 +1424,7 @@ export default function CaregiverDashboard({
             </div>
 
             {/* Daily Wisdom Service Card (Gemini generated) */}
-            <div className="bg-gradient-to-br from-amber-900 to-amber-950 text-white rounded-3xl p-5 border border-amber-950 shadow-md relative overflow-hidden">
+            <div className="bg-linear-to-br from-amber-900 to-amber-950 text-white rounded-3xl p-5 border border-amber-950 shadow-md relative overflow-hidden">
               <div className="absolute right-0 bottom-0 w-32 h-32 rounded-full bg-amber-500/10 blur-2xl pointer-events-none" />
               <div className="absolute left-0 top-0 w-24 h-24 rounded-full bg-orange-500/10 blur-xl pointer-events-none" />
 

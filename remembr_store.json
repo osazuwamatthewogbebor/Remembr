@@ -6,8 +6,8 @@
       "title": "Take your morning tablets",
       "time": "08:00 AM",
       "icon": "pill",
-      "acknowledged": false,
-      "acknowledgedAt": null
+      "acknowledged": true,
+      "acknowledgedAt": "09:43 AM"
     },
     {
       "id": "rem-2",
@@ -22,8 +22,8 @@
       "title": "Chidi is visiting",
       "time": "04:00 PM",
       "icon": "person",
-      "acknowledged": false,
-      "acknowledgedAt": null
+      "acknowledged": true,
+      "acknowledgedAt": "09:44 AM"
     }
   ],
   "contacts": [

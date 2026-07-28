@@ -239,14 +239,14 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
       {step === 0 && (
         <div className="flex-1 flex flex-col justify-between py-6 animate-fadeIn text-center h-full">
           <div className="my-auto space-y-6">
-            <div className="w-20 h-20 bg-amber-500 text-white rounded-[24px] flex items-center justify-center mx-auto shadow-md rotate-3">
+            <div className="w-20 h-20 bg-amber-500 text-white rounded-3xl flex items-center justify-center mx-auto shadow-md rotate-3">
               <Sparkles size={44} className="animate-pulse" />
             </div>
             <div className="space-y-2">
               <h1 className="text-4xl font-display font-black text-stone-900 tracking-tight">
                 Remembr
               </h1>
-              <p className="text-stone-500 text-sm max-w-[260px] mx-auto leading-relaxed">
+              <p className="text-stone-500 text-sm max-w-65 mx-auto leading-relaxed">
                 Empathetic memory-support & caregiver connection for your loved ones.
               </p>
             </div>
@@ -281,7 +281,7 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
 
           {/* Interactive Illustration */}
           <div className="my-auto py-6 text-center space-y-6">
-            <div className="bg-amber-50 border border-amber-200/50 p-5 rounded-3xl max-w-[280px] mx-auto shadow-sm relative overflow-hidden">
+            <div className="bg-amber-50 border border-amber-200/50 p-5 rounded-3xl max-w-70 mx-auto shadow-sm relative overflow-hidden">
               <div className="absolute top-2 right-2 flex gap-1 items-center bg-amber-500 text-white text-[8px] font-bold tracking-wider uppercase px-1.5 py-0.5 rounded-full animate-pulse">
                 <Volume2 size={8} /> Active
               </div>
@@ -307,7 +307,7 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
               <h2 className="text-xl font-display font-black text-stone-900 tracking-tight">
                 Warm Voice Nudges
               </h2>
-              <p className="text-xs text-stone-500 leading-relaxed max-w-[260px] mx-auto">
+              <p className="text-xs text-stone-500 leading-relaxed max-w-65 mx-auto">
                 No passwords or typing for your loved one. Scheduled reminders play automatically in your recorded caregiver voice, keeping them calm and on schedule.
               </p>
             </div>
@@ -346,7 +346,7 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
 
           {/* Interactive Illustration */}
           <div className="my-auto py-6 text-center space-y-6">
-            <div className="bg-white border border-stone-200 p-4 rounded-3xl max-w-[280px] mx-auto shadow-sm space-y-3">
+            <div className="bg-white border border-stone-200 p-4 rounded-3xl max-w-70 mx-auto shadow-sm space-y-3">
               <h4 className="text-[10px] font-bold text-stone-400 uppercase tracking-wider">Familiar People Screen</h4>
               <div className="flex items-center gap-3 bg-stone-50 p-2.5 rounded-2xl border border-stone-100">
                 <div className="w-10 h-10 rounded-full bg-stone-200 overflow-hidden flex items-center justify-center font-bold text-xs text-stone-700">
@@ -369,7 +369,7 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
               <h2 className="text-xl font-display font-black text-stone-900 tracking-tight">
                 Family Connection
               </h2>
-              <p className="text-xs text-stone-500 leading-relaxed max-w-[260px] mx-auto">
+              <p className="text-xs text-stone-500 leading-relaxed max-w-65 mx-auto">
                 Maintain visual familiarity. Your loved one can easily view profiles of family members and tap to hear recorded, comforting voice greeting clips anytime.
               </p>
             </div>
@@ -408,12 +408,12 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
 
           {/* Interactive Illustration */}
           <div className="my-auto py-6 text-center space-y-6">
-            <div className="bg-rose-50/50 border border-rose-100 p-4 rounded-3xl max-w-[280px] mx-auto shadow-sm relative overflow-hidden">
+            <div className="bg-rose-50/50 border border-rose-100 p-4 rounded-3xl max-w-70 mx-auto shadow-sm relative overflow-hidden">
               <div className="w-12 h-12 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mx-auto mb-2 animate-bounce">
                 <AlertTriangle size={24} />
               </div>
               <h4 className="text-rose-950 font-black text-xs">Emergency Assistance</h4>
-              <p className="text-[10px] text-rose-700 mt-1 max-w-[200px] mx-auto leading-relaxed font-semibold">
+              <p className="text-[10px] text-rose-700 mt-1 max-w-50 mx-auto leading-relaxed font-semibold">
                 One-tap SOS alerts dispatch location live, notifying caregivers instantly via active portal takeovers.
               </p>
             </div>
@@ -422,7 +422,7 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
               <h2 className="text-xl font-display font-black text-stone-900 tracking-tight">
                 Safe Navigation & Alerts
               </h2>
-              <p className="text-xs text-stone-500 leading-relaxed max-w-[260px] mx-auto">
+              <p className="text-xs text-stone-500 leading-relaxed max-w-65 mx-auto">
                 The simplified &ldquo;Where Am I&rdquo; card guides your loved one back home. If they feel disoriented, a single-tap SOS button puts caregivers on high-alert instantly.
               </p>
             </div>
@@ -468,7 +468,7 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
             <h2 className="text-2xl font-display font-black text-stone-900 mt-4 tracking-tight">
               Choose a Portal View
             </h2>
-            <p className="text-xs text-stone-500 mt-2 max-w-[240px] mx-auto leading-relaxed">
+            <p className="text-xs text-stone-500 mt-2 max-w-60 mx-auto leading-relaxed">
               Pick the experience you want to open: the caregiver view or the loved one view.
             </p>
           </div>
@@ -736,7 +736,7 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
           </div>
 
           <div className="text-center pb-2">
-            <p className="text-[9px] text-stone-400 leading-relaxed max-w-[240px] mx-auto">
+            <p className="text-[9px] text-stone-400 leading-relaxed max-w-60 mx-auto">
               {isDemo 
                 ? "⚡ Sandbox mode is active. Fill in sample details to log in instantly."
                 : "☁️ Live storage synchronizes all schedules instantly across loved ones and caregivers."
@@ -783,7 +783,7 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
                 <h3 className="text-base font-black text-stone-900">
                   Connect Loved One's Device
                 </h3>
-                <p className="text-[11px] text-stone-500 max-w-[220px] mx-auto leading-relaxed">
+                <p className="text-[11px] text-stone-500 max-w-55 mx-auto leading-relaxed">
                   Enter the 6-digit pairing code shown in the caregiver's portal to sync this device (e.g. <strong>123456</strong> or <strong>482910</strong>).
                 </p>
               </div>
@@ -845,7 +845,7 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
           </div>
 
           <div className="text-center pb-2">
-            <p className="text-[9px] text-stone-400 leading-relaxed max-w-[240px] mx-auto">
+            <p className="text-[9px] text-stone-400 leading-relaxed max-w-60 mx-auto">
               ✓ Once connected, this device is permanently designated as the Loved One's portal. It will open directly into the daily care view on reboot.
             </p>
           </div>

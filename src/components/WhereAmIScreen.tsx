@@ -329,7 +329,7 @@ navigator.geolocation.getCurrentPosition(
           </button>
 
           {/* Location Output Area */}
-          <div id="location-output" className="mt-4 min-h-[160px]">
+          <div id="location-output" className="mt-4 min-h-40">
             {approxArea && (
               <div className="bg-white border-2 border-amber-200 rounded-3xl p-6 shadow-sm flex flex-col gap-4 animate-scaleUp">
                 <div className="flex items-start gap-3">

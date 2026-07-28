@@ -1,8 +1,18 @@
 /**
  * Text-to-speech audio utility for Remembr.
  * Communicates with the server-side Gemini/Mistral TTS API.
- * Falls back to silent playback if both providers are unavailable.
+ * Falls back to the browser's Web Speech API when the server is unavailable (e.g. demo mode).
  */
+
+function speakWithWebSpeech(text: string, lang: string): SpeechSynthesisUtterance {
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = lang === "pidgin" ? "en-US" : lang === "hausa" ? "ha-NG" : lang === "igbo" ? "ig-NG" : lang === "yoruba" ? "yo-NG" : "en-US";
+  utterance.rate = 0.85;
+  utterance.pitch = 1.0;
+  utterance.volume = 1.0;
+  speechSynthesis.speak(utterance);
+  return utterance;
+}
 
 export async function playTtsText(
   text: string,
@@ -53,14 +63,14 @@ export async function playTtsText(
 
     const data = await response.json();
     if (data.audio === "") {
-      console.warn("TTS returned empty audio, skipping playback");
+      console.warn("TTS returned empty audio, falling back to Web Speech API");
       if (onPlayingStateChange) onPlayingStateChange(false);
-      return null;
+      return speakWithWebSpeech(text, lang || "english");
     }
     if (!data.audio) {
-      console.warn("TTS returned no audio payload, skipping playback");
+      console.warn("TTS returned no audio payload, falling back to Web Speech API");
       if (onPlayingStateChange) onPlayingStateChange(false);
-      return null;
+      return speakWithWebSpeech(text, lang || "english");
     }
 
     // Decode base64 to raw PCM 16-bit
@@ -118,9 +128,9 @@ export async function playTtsText(
       }
     };
   } catch (error) {
-    console.warn("TTS playback failed:", error);
+    console.warn("TTS playback failed, falling back to Web Speech API:", error);
     if (onPlayingStateChange) onPlayingStateChange(false);
-    return null;
+    return speakWithWebSpeech(text, lang || "english");
   }
 }
 
