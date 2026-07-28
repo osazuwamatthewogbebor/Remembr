@@ -34,8 +34,6 @@ export default function App() {
   });
   const [patientTab, setPatientTab] = React.useState<"home" | "people" | "where" | "who">("home");
 
-import { getApiUrl } from "./utils/api";
-
   const fetchWithAuth = useCallback(async (url: string, options: RequestInit = {}) => {
     const headers = {
       ...(options.headers || {}),
