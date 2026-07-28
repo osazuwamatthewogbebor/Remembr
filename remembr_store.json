@@ -23,7 +23,7 @@
       "time": "04:00 PM",
       "icon": "person",
       "acknowledged": true,
-      "acknowledgedAt": "09:44 AM"
+      "acknowledgedAt": "01:32 PM"
     }
   ],
   "contacts": [
@@ -58,12 +58,54 @@
   "preferredLanguage": "english",
   "activeAlert": {
     "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
-    "location": "Lat: 9.0374, Lng: 7.4711",
-    "timestamp": "11:29 AM (Today)",
+    "location": "Surulere, Lagos",
+    "timestamp": "01:55 PM (Today)",
     "resolved": false,
     "resolvedAt": null
   },
   "sosLogs": [
+    {
+      "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
+      "location": "Surulere, Lagos",
+      "timestamp": "01:55 PM (Today)",
+      "resolved": false,
+      "resolvedAt": null
+    },
+    {
+      "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
+      "location": "Lat: 9.0576, Lng: 7.4706",
+      "timestamp": "01:54 PM (Today)",
+      "resolved": false,
+      "resolvedAt": null
+    },
+    {
+      "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
+      "location": "Lat: 9.0576, Lng: 7.4706",
+      "timestamp": "01:54 PM (Today)",
+      "resolved": false,
+      "resolvedAt": null
+    },
+    {
+      "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
+      "location": "Lat: 9.0576, Lng: 7.4706",
+      "timestamp": "01:46 PM (Today)",
+      "resolved": false,
+      "resolvedAt": null
+    },
+    {
+      "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
+      "location": "Lat: 9.0576, Lng: 7.4706",
+      "timestamp": "01:46 PM (Today)",
+      "resolved": false,
+      "resolvedAt": null
+    },
+    {
+      "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
+      "location": "Lat: 9.0576, Lng: 7.4706",
+      "timestamp": "01:34 PM (Today)",
+      "resolved": false,
+      "resolvedAt": null
+    },
     {
       "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
       "location": "Lat: 9.0374, Lng: 7.4711",
@@ -97,6 +139,13 @@
   "identityAnchorMsg": "You are Mama Ngozi. You are safe. Your son Chidi is on his way.",
   "identityAnchorVoiceBase64": null,
   "rideRequests": [
+    {
+      "id": "ride-1785243315670",
+      "status": "pending",
+      "provider": "Uber",
+      "destination": "No. 12, Jane-Obioha Street, off Adeniran Ogunsanya, Jabi, Abuja, Nigeria",
+      "timestamp": "01:55 PM (Today)"
+    },
     {
       "id": "ride-1785148328465",
       "status": "pending",

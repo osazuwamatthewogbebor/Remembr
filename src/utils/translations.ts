@@ -226,3 +226,30 @@ export function adjustTimeByHours(timeStr: string, hourShift: number): string {
   
   return `${padHours}:${displayMinutes} ${displayAMPM}`;
 }
+
+export const OFFLINE_TRANSLATIONS: Record<string, Record<string, string>> = {
+  pidgin: {
+    "take your morning tablets": "Take your morning medicine",
+    "drink a glass of water": "Drink glass of water",
+    "chidi is visiting": "Chidi dey come visit you today",
+    "call emeka by 6pm": "Call Emeka by 6pm"
+  },
+  hausa: {
+    "take your morning tablets": "Sha kwayoyin safe",
+    "drink a glass of water": "Sha gilashin ruwa",
+    "chidi is visiting": "Chidi yana kawo muku ziyara yau",
+    "call emeka by 6pm": "Kira Emeka da karfe 6 na yamma"
+  },
+  igbo: {
+    "take your morning tablets": "Ṅụọ ọgwụ ụtụtụ gị",
+    "drink a glass of water": "Ṅụọ otu iko mmiri",
+    "chidi is visiting": "Chidi na-abịa leta gị taa",
+    "call emeka by 6pm": "Kpọọ Emeka n'elekere isii nke mgbede"
+  },
+  yoruba: {
+    "take your morning tablets": "Lo ogun owurọ rẹ",
+    "drink a glass of water": "Mu ife omi kan",
+    "chidi is visiting": "Chidi n bọ wa bẹ ọ wo loni",
+    "call emeka by 6pm": "Pe Emeka ni ago mẹfa iṣẹju"
+  }
+};

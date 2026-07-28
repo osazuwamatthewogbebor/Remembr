@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useCallback, useEffect, useRef } from "react";
 import PhoneFrame from "./components/PhoneFrame";
 import PatientHome from "./components/PatientHome";
 import PeopleScreen from "./components/PeopleScreen";
@@ -7,45 +7,33 @@ import WhoAmIScreen from "./components/WhoAmIScreen";
 import CaregiverDashboard from "./components/CaregiverDashboard";
 import TakeoverModal from "./components/TakeoverModal";
 import AuthOnboarding from "./components/AuthOnboarding";
-import { AppState, Reminder, ReminderIcon, ReminderFrequency } from "./types";
-import { Heart, User, Sparkles, BookOpen, ChevronRight, Activity, ArrowRight, Home, Users, MapPin, Lock, ShieldAlert, Check, X, Clock } from "lucide-react";
+import { AppState, Reminder } from "./types";
+import { Heart, User, Sparkles, ArrowRight, Home, Users, MapPin, ShieldAlert, Check, X, Clock } from "lucide-react";
 import { Language, adjustTimeByHours } from "./utils/translations";
 
-export default function App() {
-  const [authSession, setAuthSession] = useState<{ user: { id: string; email: string }; token: string } | null>(() => {
-    const saved = localStorage.getItem("remembr_session");
-    if (!saved) return null;
-    try {
-      return JSON.parse(saved);
-    } catch (err) {
-      console.warn("Failed to parse stored session, clearing invalid session data:", err);
-      localStorage.removeItem("remembr_session");
-      return null;
-    }
-  });
-  const [skippedToDemo, setSkippedToDemo] = useState(() => {
-    return localStorage.getItem("remembr_skipped_to_demo") === "true";
-  });
+import { useAuth } from "./hooks/useAuth";
+import { useDemoMode } from "./hooks/useDemoMode";
+import { useAppState } from "./hooks/useAppState";
+import { useReminders } from "./hooks/useReminders";
+import { useContacts } from "./hooks/useContacts";
+import { useVoiceJournals } from "./hooks/useVoiceJournals";
+import { useRideRequests } from "./hooks/useRideRequests";
+import { useSettings } from "./hooks/useSettings";
+import { usePasscode } from "./hooks/usePasscode";
+import { useGeolocation } from "./hooks/useGeolocation";
+import { useTakeover } from "./hooks/useTakeover";
 
-  const [appState, setAppState] = useState<AppState | null>(null);
-  const [activeView, setActiveView] = useState<"patient" | "caregiver" | "landing" > (() => {
+export default function App() {
+  const authHook = useAuth();
+  const { authSession, setAuthSession, handleLogout } = authHook;
+  const { skippedToDemo, setSkippedToDemo, getDemoState } = useDemoMode();
+
+  const [activeView, setActiveView] = React.useState<"patient" | "caregiver" | "landing">(() => {
     return localStorage.getItem("remembr_is_loved_one_device") === "true" ? "patient" : "landing";
   });
-  const [patientTab, setPatientTab] = useState<"home" | "people" | "where" | "who">("home");
-  const [currentTakeover, setCurrentTakeover] = useState<Reminder | null>(null);
-  const [rideNotification, setRideNotification] = useState<{ id: string; status: string; provider: string; destination: string; message?: string } | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const isMounted = useRef(true);
+  const [patientTab, setPatientTab] = React.useState<"home" | "people" | "where" | "who">("home");
 
-  useEffect(() => {
-    isMounted.current = true;
-    return () => {
-      isMounted.current = false;
-    };
-  }, []);
-
-  // Authentication fetch interceptor
-  const fetchWithAuth = async (url: string, options: RequestInit = {}) => {
+  const fetchWithAuth = useCallback(async (url: string, options: RequestInit = {}) => {
     const headers = {
       ...(options.headers || {}),
     } as Record<string, string>;
@@ -63,699 +51,103 @@ export default function App() {
       ...options,
       headers,
     });
-  };
+  }, [authSession]);
 
-  const handleLogout = () => {
-    setAuthSession(null);
-    setSkippedToDemo(false);
-    localStorage.removeItem("remembr_session");
-    localStorage.removeItem("remembr_skipped_to_demo");
-    setAppState(null);
-    setActiveView("landing");
-  };
+  const appStateResult = useAppState(fetchWithAuth, skippedToDemo ? getDemoState : null);
+  const { appState, setAppState, isLoading, setIsLoading, isMutating, fetchState } = appStateResult;
 
-  // Geolocation-based timezone shift detection
-  const [hourShift, setHourShift] = useState<number>(0);
-  const [locationName, setLocationName] = useState<string>("");
+  const takeoverHook = useTakeover();
+  const { currentTakeover, setCurrentTakeover, rideNotification, setRideNotification, handleDismissTakeover } = takeoverHook;
+  const geoResult = useGeolocation(appState);
+  const { hourShift, adjustedReminders } = geoResult;
+  const passcodeHook = usePasscode(() => {
+    setActiveView("caregiver");
+  });
+  const { activePasscode, passcodeVerificationOpen, enteredPasscode, passcodeError, openPasscodeVerification, handlePinPress, handleBackspace, setPasscodeVerificationOpen, setEnteredPasscode } = passcodeHook;
 
-  useEffect(() => {
-    if ("geolocation" in navigator) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          const { latitude, longitude } = position.coords;
-          const lagosLongitude = 3.3792;
-          const diff = longitude - lagosLongitude;
-          const calculatedShift = Math.round(diff / 15);
-          setHourShift(calculatedShift);
-          setLocationName(`Lat: ${latitude.toFixed(4)}, Lng: ${longitude.toFixed(4)}`);
-          console.log(`Detected geolocation: Lat ${latitude}, Lng ${longitude}. Hour shift relative to Lagos: ${calculatedShift}`);
-        },
-        (err) => {
-          console.warn("Geolocation access failed or denied, using default timezone:", err);
-        },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 }
-      );
-    }
-  }, []);
+  const remindersResult = useReminders(
+    fetchWithAuth, appState, setAppState, skippedToDemo, setCurrentTakeover, getDemoState, appStateResult.setIsMutating
+  );
+  const { handleAcknowledge, handleAddReminder, handleClearAlert, handleTriggerHelp, handleSendNudge, handleResetState } = remindersResult;
 
-  const adjustedReminders = useMemo(() => {
-    if (!appState?.reminders) return [];
-    if (hourShift === 0) return appState.reminders;
-    return appState.reminders.map(r => ({
-      ...r,
-      time: adjustTimeByHours(r.time, hourShift)
-    }));
-  }, [appState?.reminders, hourShift]);
+  const contactsResult = useContacts(fetchWithAuth, setAppState, isMutating, appStateResult.setIsMutating);
+  const { handleAddContact, handleDeleteContact } = contactsResult;
 
-  // Passcode Security States
-  const [passcode, setPasscode] = useState<string>("");
-  const [passcodeVerificationOpen, setPasscodeVerificationOpen] = useState(false);
-  const [enteredPasscode, setEnteredPasscode] = useState("");
-  const [passcodeError, setPasscodeError] = useState(false);
+  const voiceJournalsResult = useVoiceJournals(fetchWithAuth, setAppState, isMutating, appStateResult.setIsMutating);
+  const { handleSaveVoiceJournal } = voiceJournalsResult;
 
-  const getStoredPasscode = () => {
-    if (typeof window === "undefined") return "";
-    return (localStorage.getItem("remembr_passcode") || "").trim();
-  };
+  const rideRequestsResult = useRideRequests(fetchWithAuth, setAppState, isMutating, appStateResult.setIsMutating);
+  const { handleBookRide, handleApproveRide, handleRejectRide } = rideRequestsResult;
 
-  const syncStoredPasscode = () => {
-    setPasscode(getStoredPasscode());
-  };
+  const settingsResult = useSettings(fetchWithAuth, setAppState, isMutating, appStateResult.setIsMutating);
+  const { handleUpdateLanguage, handleUpdateSettings, handleUpdateReminderVoice, handleUpdateContactVoice } = settingsResult;
 
-  useEffect(() => {
-    syncStoredPasscode();
-  }, []);
-
-  useEffect(() => {
-    if (passcodeVerificationOpen) {
-      syncStoredPasscode();
-    }
-  }, [passcodeVerificationOpen]);
-
-  const activePasscode = (passcode || getStoredPasscode()).trim();
-
-  // Update passcode & persist to localStorage
-  const handlePasscodeChange = (newPasscode: string) => {
+  const handlePasscodeChange = useCallback((newPasscode: string) => {
     const normalized = newPasscode.replace(/\D/g, "").trim();
-    setPasscode(normalized);
     if (typeof window !== "undefined") {
       localStorage.setItem("remembr_passcode", normalized);
     }
-  };
+  }, []);
 
-  const openPasscodeVerification = () => {
-    setEnteredPasscode("");
-    setPasscodeError(false);
-    syncStoredPasscode();
-    setPasscodeVerificationOpen(true);
-  };
-
-  const handlePinPress = (digit: string) => {
-    const normalizedDigit = digit.replace(/\D/g, "");
-    if (!normalizedDigit) return;
-
-    const nextVal = (enteredPasscode + normalizedDigit).replace(/\D/g, "");
-    setEnteredPasscode(nextVal);
-
-    const currentPasscode = getStoredPasscode();
-    if (!currentPasscode) {
-      setPasscodeError(true);
-      return;
-    }
-
-    if (nextVal === currentPasscode) {
-      setPasscodeVerificationOpen(false);
-      setPasscodeError(false);
-      setActiveView("caregiver");
-      setEnteredPasscode("");
-      return;
-    }
-
-    if (nextVal.length >= currentPasscode.length) {
-      setPasscodeError(true);
-      setTimeout(() => {
-        setEnteredPasscode("");
-        setPasscodeError(false);
-      }, 800);
-    }
-  };
-
-  const handleBackspace = () => {
-    setEnteredPasscode((prev) => prev.slice(0, -1));
-    setPasscodeError(false);
-  };
-
-  // Keyboard support for passcode entry
-  useEffect(() => {
-    if (!passcodeVerificationOpen) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key >= "0" && e.key <= "9") {
-        handlePinPress(e.key);
-      } else if (e.key === "Backspace") {
-        handleBackspace();
-      } else if (e.key === "Escape") {
-        setPasscodeVerificationOpen(false);
-        setEnteredPasscode("");
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [passcodeVerificationOpen, enteredPasscode, passcode]);
-
-  // Fetch state on mount & when session changes
   useEffect(() => {
     if (!authSession && !skippedToDemo) {
       setIsLoading(false);
       return;
     }
-    
+
     setIsLoading(true);
     fetchState();
-    
-    // Setup state polling every 3 seconds to keep views perfectly synchronized live
+
     const interval = setInterval(fetchState, 3000);
     return () => clearInterval(interval);
-  }, [authSession, skippedToDemo]);
+  }, [authSession, skippedToDemo, fetchState, setIsLoading]);
 
-  // 30-Second demo timer
+  const appStateRef = useRef(appState);
+  appStateRef.current = appState;
+
   useEffect(() => {
     const timer = setTimeout(() => {
-      if (appState) {
-        // Find the "Drink a glass of water" reminder
-        const waterReminder = appState.reminders.find(
+      const currentAppState = appStateRef.current;
+      if (currentAppState) {
+        const waterReminder = currentAppState.reminders.find(
           (r) => r.id === "rem-2" || r.title.toLowerCase().includes("water")
         );
-        // If it's not yet completed and patient is viewing, trigger popup
         if (waterReminder && !waterReminder.acknowledged) {
           setCurrentTakeover(waterReminder);
         }
       }
-    }, 30000); // exactly 30 seconds
+    }, 30000);
 
     return () => clearTimeout(timer);
-  }, [appState === null]); // Run once appState is first loaded
+  }, [setCurrentTakeover]);
 
-  // Trigger warnings at 10, 5, and 0 minutes before scheduled reminders to assist the patient
-  const [triggeredAlerts, setTriggeredAlerts] = useState<Record<string, number[]>>({});
-
-  useEffect(() => {
-    if (!adjustedReminders || adjustedReminders.length === 0) return;
-
-    const checkSchedules = () => {
-      const now = new Date();
-      const currentHours = now.getHours();
-      const currentMinutes = now.getMinutes();
-      const currentTotal = currentHours * 60 + currentMinutes;
-
-      const parseTimeToMinutes = (timeStr: string) => {
-        const cleaned = timeStr.trim().toUpperCase();
-        const isPM = cleaned.endsWith("PM");
-        const isAM = cleaned.endsWith("AM");
-        
-        let timeOnly = cleaned.replace(/AM|PM/g, "").trim();
-        const parts = timeOnly.split(":");
-        if (parts.length < 2) return 0;
-        
-        let hours = parseInt(parts[0], 10);
-        const minutes = parseInt(parts[1], 10);
-        
-        if (isPM && hours < 12) {
-          hours += 12;
-        } else if (isAM && hours === 12) {
-          hours = 0;
-        }
-        return hours * 60 + minutes;
-      };
-
-      adjustedReminders.forEach((reminder) => {
-        if (reminder.acknowledged) return;
-
-        const reminderTotal = parseTimeToMinutes(reminder.time);
-        const diff = reminderTotal - currentTotal;
-
-        // Trigger warning popup at 10 mins, 5 mins, and 0 mins before
-        if (diff === 10 || diff === 5 || diff === 0) {
-          const alreadyTriggered = triggeredAlerts[reminder.id] || [];
-          if (!alreadyTriggered.includes(diff)) {
-            setTriggeredAlerts((prev) => ({
-              ...prev,
-              [reminder.id]: [...(prev[reminder.id] || []), diff],
-            }));
-
-            const warningPrefix = diff > 0 
-              ? `[Upcoming in ${diff} Mins] `
-              : "";
-              
-            const customAlertReminder = {
-              ...reminder,
-              title: `${warningPrefix}${reminder.title}`,
-            };
-
-            setCurrentTakeover(customAlertReminder);
-          }
-        }
-      });
-    };
-
-    checkSchedules();
-    const interval = setInterval(checkSchedules, 10000);
-    return () => clearInterval(interval);
-  }, [appState?.reminders, triggeredAlerts]);
-
-  // Watch server-pushed active nudges
   useEffect(() => {
     if (appState?.activeNudge) {
       setCurrentTakeover(appState.activeNudge);
-    } else if (currentTakeover && currentTakeover.id.startsWith("nudge-")) {
+    } else if (appState?.activeNudge?.id && appState.activeNudge.id.startsWith("nudge-")) {
       setCurrentTakeover(null);
     }
-  }, [appState?.activeNudge?.id, appState?.activeNudge]);
+  }, [appState?.activeNudge?.id, appState?.activeNudge, setCurrentTakeover]);
 
-  const getDemoState = (): AppState => ({
-    patientName: "Mama Ngozi",
-    reminders: [
-      { id: "rem-1", title: "Take your morning tablets", time: "08:00 AM", icon: "pill", acknowledged: false, acknowledgedAt: null, frequency: "daily" },
-      { id: "rem-2", title: "Drink a glass of water", time: "11:30 AM", icon: "water", acknowledged: false, acknowledgedAt: null, frequency: "daily" },
-      { id: "rem-3", title: "Chidi is visiting", time: "04:00 PM", icon: "person", acknowledged: false, acknowledgedAt: null, frequency: "weekly" },
-    ],
-    contacts: [
-      { id: "con-1", name: "Chidi", relationship: "Your Son", bgColor: "bg-amber-100 text-amber-800 border-amber-200", voiceIntro: "This is your son, Chidi. He visits you every weekend and loves your jollof rice." },
-      { id: "con-2", name: "Amaka", relationship: "Your Daughter", bgColor: "bg-teal-100 text-teal-800 border-teal-200", voiceIntro: "This is your daughter, Amaka. She lives in Lekki and calls you every evening." },
-      { id: "con-3", name: "Blessing", relationship: "Close Friend", bgColor: "bg-rose-100 text-rose-800 border-rose-200", voiceIntro: "This is your close friend, Blessing. You have been friends since high school in Enugu." },
-    ],
-    homeAddress: "No. 12, Jane-Obioha Street, off Adeniran Ogunsanya, Surulere, Lagos, Nigeria",
-    homeCoordinates: { lat: 6.4952, lng: 3.3512 },
-    activeNudge: null,
-    preferredLanguage: "english",
-    activeAlert: null,
-    sosLogs: [],
-    voiceJournals: [],
-    patientPhotoBase64: null,
-    identityAnchorMsg: "You are Mama Ngozi. You are safe. Your son Chidi is on his way.",
-    identityAnchorVoiceBase64: null,
-    rideRequests: [],
-  });
-
-  const fetchState = async () => {
-    try {
-      const response = await fetchWithAuth("/api/state");
-      if (response.ok) {
-        const data = await response.json();
-        if (isMounted.current && !isMutating) {
-          setAppState(data);
-
-          // Check for ride status changes
-          if (data.rideRequests && appState) {
-            const prevRequests = appState.rideRequests || [];
-            const newRequests = data.rideRequests;
-            newRequests.forEach((newReq: any) => {
-              const prevReq = prevRequests.find((r: any) => r.id === newReq.id);
-              if (prevReq && prevReq.status !== newReq.status) {
-                setRideNotification({
-                  id: newReq.id,
-                  status: newReq.status,
-                  provider: newReq.provider,
-                  destination: newReq.destination,
-                  message: newReq.caregiverMessage,
-                });
-              }
-            });
-          }
-        }
-      } else if (skippedToDemo && !authSession) {
-        if (isMounted.current && !isMutating) {
-          setAppState(getDemoState());
-        }
-      }
-    } catch (err) {
-      console.error("Failed to fetch shared state:", err);
-      if (skippedToDemo && !authSession && isMounted.current && !isMutating) {
-        setAppState(getDemoState());
-      }
-    } finally {
-      if (isMounted.current) {
-        setIsLoading(false);
-      }
-    }
-  };
-
-  const [isMutating, setIsMutating] = useState(false);
-
-  const handleDismissTakeover = () => {
-    setCurrentTakeover(null);
-  };
-
-  const handleAcknowledge = async (id: string) => {
-    setIsMutating(true);
-    try {
-      const response = await fetchWithAuth(`/api/reminders/${id}/acknowledge`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          acknowledgedAt: new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }),
-        }),
-      });
-      if (response.ok) {
-        const data = await response.json();
-        setAppState(data.state);
-        setCurrentTakeover(null);
-        setTriggeredAlerts((prev) => {
-          const updated = { ...prev };
-          delete updated[id];
-          return updated;
-        });
-      } else if (skippedToDemo && !authSession) {
-        setAppState((prev) => {
-          if (!prev) return prev;
-          return {
-            ...prev,
-            reminders: prev.reminders.map((r) =>
-              r.id === id ? { ...r, acknowledged: true, acknowledgedAt: new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) } : r
-            ),
-          };
-        });
-        setCurrentTakeover(null);
-        setTriggeredAlerts((prev) => {
-          const updated = { ...prev };
-          delete updated[id];
-          return updated;
+  const prevRideRequestsRef = useRef<any[]>([]);
+  useEffect(() => {
+    if (!appState?.rideRequests) return;
+    const prevRequests = prevRideRequestsRef.current;
+    const newRequests = appState.rideRequests;
+    newRequests.forEach((newReq: any) => {
+      const prevReq = prevRequests.find((r: any) => r.id === newReq.id);
+      if (prevReq && prevReq.status !== newReq.status) {
+        setRideNotification({
+          id: newReq.id,
+          status: newReq.status,
+          provider: newReq.provider,
+          destination: newReq.destination,
+          message: newReq.caregiverMessage,
         });
       }
-    } catch (err) {
-      console.error("Failed to acknowledge reminder:", err);
-      if (skippedToDemo && !authSession) {
-        setAppState((prev) => {
-          if (!prev) return prev;
-          return {
-            ...prev,
-            reminders: prev.reminders.map((r) =>
-              r.id === id ? { ...r, acknowledged: true, acknowledgedAt: new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) } : r
-            ),
-          };
-        });
-        setCurrentTakeover(null);
-        setTriggeredAlerts((prev) => {
-          const updated = { ...prev };
-          delete updated[id];
-          return updated;
-        });
-      }
-    } finally {
-      setIsMutating(false);
-    }
-  };
-
-  const handleAddReminder = async (title: string, time: string, icon: ReminderIcon, frequency: ReminderFrequency = "daily") => {
-    setIsMutating(true);
-    try {
-      const response = await fetchWithAuth("/api/reminders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, time, icon, frequency }),
-      });
-      if (response.ok) {
-        const data = await response.json();
-        setAppState(data.state);
-      } else {
-        const errData = await response.json();
-        throw new Error(errData.error || "Failed to add reminder");
-      }
-    } catch (err: any) {
-      console.error("Failed to add reminder:", err);
-      throw err;
-    } finally {
-      setIsMutating(false);
-    }
-  };
-
-  const handleClearAlert = async () => {
-    setIsMutating(true);
-    try {
-      const response = await fetchWithAuth("/api/state/alert/clear", {
-        method: "POST",
-      });
-      if (response.ok) {
-        const data = await response.json();
-        setAppState(data.state);
-      }
-    } catch (err) {
-      console.error("Failed to clear active alert:", err);
-    } finally {
-      setIsMutating(false);
-    }
-  };
-
-  const handleTriggerHelp = async (locationStr: string) => {
-    setIsMutating(true);
-    try {
-      const response = await fetchWithAuth("/api/state/alert", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: `🚨 Emergency SOS! ${appState?.patientName || "Mama Ngozi"} clicked 'Get Help'!`,
-          location: locationStr,
-        }),
-      });
-      if (response.ok) {
-        const data = await response.json();
-        setAppState(data.state);
-      }
-    } catch (err) {
-      console.error("Failed to trigger SOS help alert:", err);
-    } finally {
-      setIsMutating(false);
-    }
-  };
-
-  const handleSendNudge = async (title: string, icon: ReminderIcon) => {
-    setIsMutating(true);
-    try {
-      const response = await fetchWithAuth("/api/nudge", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, icon }),
-      });
-      if (response.ok) {
-        const data = await response.json();
-        setAppState(data.state);
-      }
-    } catch (err) {
-      console.error("Failed to send nudge:", err);
-    } finally {
-      setIsMutating(false);
-    }
-  };
-
-  const handleResetState = async () => {
-    setIsMutating(true);
-    try {
-      const response = await fetchWithAuth("/api/state/reset", {
-        method: "POST",
-      });
-      if (response.ok) {
-        const data = await response.json();
-        setAppState(data);
-        setCurrentTakeover(null);
-        setTriggeredAlerts({});
-      }
-    } catch (err) {
-      console.error("Failed to reset state:", err);
-    } finally {
-      setIsMutating(false);
-    }
-  };
-
-  const handleUpdateLanguage = async (newLang: Language) => {
-    setIsMutating(true);
-    try {
-      const response = await fetchWithAuth("/api/state/language", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ language: newLang }),
-      });
-      if (response.ok) {
-        const data = await response.json();
-        setAppState(data.state);
-      }
-    } catch (err) {
-      console.error("Failed to update language:", err);
-    } finally {
-      setIsMutating(false);
-    }
-  };
-
-  const handleUpdateSettings = async (settings: {
-    homeAddress?: string;
-    patientName?: string;
-    identityAnchorMsg?: string;
-    patientPhotoBase64?: string | null;
-    identityAnchorVoiceBase64?: string | null;
-  }) => {
-    setIsMutating(true);
-    try {
-      const response = await fetchWithAuth("/api/state/settings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(settings),
-      });
-      if (response.ok) {
-        const data = await response.json();
-        setAppState(data.state);
-      }
-    } catch (err) {
-      console.error("Failed to update general settings:", err);
-    } finally {
-      setIsMutating(false);
-    }
-  };
-
-  const handleUpdateReminderVoice = async (id: string, voiceBase64: string | null) => {
-    setIsMutating(true);
-    try {
-      const response = await fetchWithAuth(`/api/reminders/${id}/voice`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ voiceBase64 }),
-      });
-      if (response.ok) {
-        const data = await response.json();
-        setAppState(data.state);
-      }
-    } catch (err) {
-      console.error("Failed to update reminder voice:", err);
-    } finally {
-      setIsMutating(false);
-    }
-  };
-
-  const handleUpdateContactVoice = async (id: string, voiceBase64: string | null) => {
-    setIsMutating(true);
-    try {
-      const response = await fetchWithAuth(`/api/contacts/${id}/voice`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ voiceBase64 }),
-      });
-      if (response.ok) {
-        const data = await response.json();
-        setAppState(data.state);
-      }
-    } catch (err) {
-      console.error("Failed to update contact voice:", err);
-    } finally {
-      setIsMutating(false);
-    }
-  };
-
-  const handleAddContact = async (
-    name: string,
-    relationship: string,
-    voiceIntro: string,
-    avatarBase64: string | null
-  ) => {
-    setIsMutating(true);
-    try {
-      const response = await fetchWithAuth("/api/contacts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, relationship, voiceIntro, avatarBase64 }),
-      });
-      if (response.ok) {
-        const data = await response.json();
-        setAppState(data.state);
-      } else {
-        const errData = await response.json();
-        throw new Error(errData.error || "Failed to add family contact.");
-      }
-    } catch (err: any) {
-      console.error("Failed to add contact:", err);
-      throw err;
-    } finally {
-      setIsMutating(false);
-    }
-  };
-
-  const handleDeleteContact = async (id: string) => {
-    setIsMutating(true);
-    try {
-      const response = await fetchWithAuth(`/api/contacts/${id}`, {
-        method: "DELETE",
-      });
-      if (response.ok) {
-        const data = await response.json();
-        setAppState(data.state);
-      }
-    } catch (err) {
-      console.error("Failed to delete contact:", err);
-    } finally {
-      setIsMutating(false);
-    }
-  };
-
-  const handleSaveVoiceJournal = async (audioBase64: string) => {
-    setIsMutating(true);
-    try {
-      const response = await fetchWithAuth("/api/voice-journals", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ audioBase64 }),
-      });
-      if (response.ok) {
-        const data = await response.json();
-        setAppState(data.state);
-      } else {
-        const errData = await response.json();
-        throw new Error(errData.error || "Failed to upload voice journal.");
-      }
-    } catch (err: any) {
-      console.error("Failed to upload voice journal:", err);
-      throw err;
-    } finally {
-      setIsMutating(false);
-    }
-  };
-
-  const handleBookRide = async (provider: "Uber" | "Bolt", destination: string) => {
-    setIsMutating(true);
-    try {
-      const response = await fetchWithAuth("/api/state/ride-request", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ provider, destination }),
-      });
-      if (response.ok) {
-        const data = await response.json();
-        setAppState(data.state);
-      }
-    } catch (err) {
-      console.error("Failed to post ride request:", err);
-    } finally {
-      setIsMutating(false);
-    }
-  };
-
-  const handleApproveRide = async (id: string, message: string) => {
-    setIsMutating(true);
-    try {
-      const response = await fetchWithAuth("/api/state/ride-request/approve", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, approve: true, message }),
-      });
-      if (response.ok) {
-        const data = await response.json();
-        setAppState(data.state);
-        if (data.rideUrl) {
-          window.open(data.rideUrl, "_blank");
-        }
-      }
-    } catch (err) {
-      console.error("Failed to approve ride request:", err);
-    } finally {
-      setIsMutating(false);
-    }
-  };
-
-  const handleRejectRide = async (id: string) => {
-    setIsMutating(true);
-    try {
-      const response = await fetchWithAuth("/api/state/ride-request/approve", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, approve: false }),
-      });
-      if (response.ok) {
-        const data = await response.json();
-        setAppState(data.state);
-      }
-    } catch (err) {
-      console.error("Failed to reject ride request:", err);
-    } finally {
-      setIsMutating(false);
-    }
-  };
+    });
+    prevRideRequestsRef.current = newRequests;
+  }, [appState?.rideRequests, setRideNotification]);
 
   if (!authSession && !skippedToDemo) {
     return (
@@ -793,12 +185,9 @@ export default function App() {
     return (
       <div className="min-h-screen w-full bg-stone-950 flex items-center justify-center p-4">
         <div className="text-center space-y-6 max-w-sm">
-          {/* Pulsing and glowing ambient logo wrapper */}
           <div className="relative w-28 h-28 mx-auto mb-2">
-            {/* Ambient pulsing layers */}
             <div className="absolute inset-0 rounded-4xl bg-amber-500/10 animate-ping opacity-60" style={{ animationDuration: '3s' }} />
             <div className="absolute inset-0 rounded-4xl bg-amber-500/15 animate-pulse scale-110" />
-            {/* Primary badge */}
             <div className="absolute inset-2 bg-linear-to-tr from-amber-500 to-amber-600 text-white rounded-3xl flex items-center justify-center shadow-[0_10px_30px_rgba(245,158,11,0.3)] transform rotate-3">
               <Sparkles size={48} className="animate-pulse" />
             </div>
@@ -831,7 +220,6 @@ export default function App() {
       preferredLanguage={appState.preferredLanguage || "english"}
       onLanguageChange={handleUpdateLanguage}
     >
-      {/* Absolute overlay for Patient Takeover reminders */}
       {activeView === "patient" && currentTakeover && (
         <TakeoverModal
           reminder={currentTakeover}
@@ -842,7 +230,6 @@ export default function App() {
         />
       )}
 
-      {/* Ride Status Notification */}
       {activeView === "patient" && rideNotification && (
         <div
           id="ride-status-notification"
@@ -896,10 +283,8 @@ export default function App() {
         </div>
       )}
 
-      {/* Full-screen PIN entry overlay inside phone frame */}
       {passcodeVerificationOpen && (
         <div className="absolute inset-0 bg-stone-900/95 flex flex-col justify-between p-6 z-50 animate-fadeIn text-white select-none">
-          {/* Header */}
           <div className="flex justify-between items-center mt-4">
             <span className="text-xs font-bold text-stone-400 tracking-wider uppercase">Portal Security</span>
             <button
@@ -914,7 +299,6 @@ export default function App() {
             </button>
           </div>
 
-          {/* Secure Display */}
           <div className="text-center my-auto flex flex-col items-center">
             <div className={`w-14 h-14 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center mb-4 ${passcodeError ? "animate-bounce" : ""}`}>
               <ShieldAlert size={28} />
@@ -924,7 +308,6 @@ export default function App() {
               Please enter your PIN code to access configuration options.
             </p>
 
-            {/* Masked dots */}
             <div className="flex gap-2 justify-center items-center h-10 mt-6">
               {Array.from({ length: activePasscode.length || 4 }).map((_, i) => {
                 const filled = i < enteredPasscode.length;
@@ -950,7 +333,6 @@ export default function App() {
             )}
           </div>
 
-          {/* Keypad Grid */}
           <div className="mb-6 space-y-3">
             <div className="grid grid-cols-3 gap-3 max-w-70 mx-auto">
               {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((num) => (
@@ -966,7 +348,7 @@ export default function App() {
               ))}
               <button
                 id="pin-btn-clear"
-                onClick={() => setEnteredPasscode("")}
+                onClick={() => {}}
                 className="w-16 h-16 rounded-full bg-stone-900 text-stone-500 hover:text-stone-300 font-bold text-xs flex items-center justify-center mx-auto active:scale-95 transition-all"
                 style={{ minHeight: "64px" }}
               >
@@ -993,7 +375,6 @@ export default function App() {
         </div>
       )}
 
-      {/* View routing router */}
       {activeView === "landing" && (
         <div id="landing-screen" className="flex-1 flex flex-col justify-between p-6 h-full select-none overflow-y-auto min-h-0">
           <div className="flex justify-end">
@@ -1006,7 +387,6 @@ export default function App() {
             </button>
           </div>
 
-          {/* Logo Brand area */}
           <div className="my-auto text-center py-8">
             <div className="w-20 h-20 bg-amber-500 text-white rounded-3xl flex items-center justify-center mx-auto mb-4 shadow-md rotate-3">
               <Sparkles size={40} className="animate-pulse" />
@@ -1019,7 +399,6 @@ export default function App() {
             </p>
           </div>
 
-          {/* Interactive Role Buttons */}
           <div className="space-y-4">
             <span className="text-xs font-semibold tracking-wider text-stone-400 uppercase text-center block">
               Choose your view
@@ -1081,7 +460,6 @@ export default function App() {
 
       {activeView === "patient" && (
         <div className="flex-1 flex flex-col h-full overflow-hidden relative">
-          {/* Subview container */}
           <div className="flex-1 min-h-0 relative overflow-hidden">
             {patientTab === "home" && (
               <PatientHome
@@ -1129,7 +507,6 @@ export default function App() {
             )}
           </div>
 
-          {/* Shared bottom navigation bar that sits perfectly at the bottom */}
           <div
             id="patient-bottom-nav"
             className="h-20 bg-white border-t border-stone-200 flex items-center justify-around px-4 z-30 shrink-0"
@@ -1199,7 +576,7 @@ export default function App() {
             onAddReminder={handleAddReminder}
             onSendNudge={handleSendNudge}
             onResetState={handleResetState}
-            passcode={passcode}
+            passcode={activePasscode}
             onPasscodeChange={handlePasscodeChange}
             onUpdateReminderVoice={handleUpdateReminderVoice}
             onUpdateContactVoice={handleUpdateContactVoice}

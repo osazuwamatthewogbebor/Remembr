@@ -4,14 +4,16 @@
  * Falls back to the browser's Web Speech API when the server is unavailable (e.g. demo mode).
  */
 
-function speakWithWebSpeech(text: string, lang: string): SpeechSynthesisUtterance {
+function speakWithWebSpeech(text: string, lang: string): { stop: () => void } {
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = lang === "pidgin" ? "en-US" : lang === "hausa" ? "ha-NG" : lang === "igbo" ? "ig-NG" : lang === "yoruba" ? "yo-NG" : "en-US";
   utterance.rate = 0.85;
   utterance.pitch = 1.0;
   utterance.volume = 1.0;
   speechSynthesis.speak(utterance);
-  return utterance;
+  return {
+    stop: () => speechSynthesis.cancel()
+  };
 }
 
 export async function playTtsText(
