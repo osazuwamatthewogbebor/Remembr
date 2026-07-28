@@ -198,55 +198,66 @@ navigator.geolocation.getCurrentPosition(
   };
 
   const speakAndTrack = async (text: string) => {
-    const audioInstance = await playTtsText(text, (playing) => setIsPlayingAudio(playing), preferredLanguage);
-    setCurrentAudio(audioInstance);
+    try {
+      const audioInstance = await playTtsText(text, (playing) => setIsPlayingAudio(playing), preferredLanguage);
+      setCurrentAudio(audioInstance);
+    } catch (e) {
+      console.warn("TTS playback failed:", e);
+    }
   };
 
   // SOS emergency caregiver alerter
   const handleAlertCaregiver = async () => {
+    console.log("[WhereAmI] handleAlertCaregiver clicked");
+    if (isAlerting) return;
     setIsAlerting(true);
     setAlertSent(false);
-    speakAndTrack(currentLabel.alertingText);
+    await speakAndTrack(currentLabel.alertingText);
 
     try {
       if (onTriggerHelp) {
         await onTriggerHelp(approxArea || "Surulere, Lagos");
       }
+      setTimeout(() => {
+        setIsAlerting(false);
+        setAlertSent(true);
+        speakAndTrack(currentLabel.alertedText);
+      }, 2500);
     } catch (e) {
-      console.error("Alert failed to broadcast:", e);
-    }
-
-    setTimeout(() => {
+      console.error("[WhereAmI] Alert failed:", e);
       setIsAlerting(false);
-      setAlertSent(true);
-      speakAndTrack(currentLabel.alertedText);
-    }, 2500);
+    }
   };
 
   // Safe Uber / Bolt dispatcher simulation
   const handleBookRide = async () => {
+    console.log("[WhereAmI] handleBookRide clicked");
+    if (isBooking) return;
     setIsBooking(true);
     setRideBooked(false);
-    speakAndTrack(currentLabel.bookingText);
+    await speakAndTrack(currentLabel.bookingText);
 
     try {
       if (onBookRide) {
         await onBookRide("Uber", homeAddress);
       }
+      setTimeout(() => {
+        setIsBooking(false);
+        setRideBooked(true);
+        speakAndTrack(currentLabel.bookedText.replace("[ADDRESS]", homeAddress));
+
+        try {
+          const dropoff = encodeURIComponent(homeAddress);
+          const url = `https://m.uber.com/ul/?action=setPickup&pickup=my_location&dropoff[formatted_address]=${dropoff}`;
+          window.open(url, "_blank");
+        } catch (e) {
+          console.warn("[WhereAmI] Failed to open ride app:", e);
+        }
+      }, 2500);
     } catch (err) {
-      console.error("Failed to post ride request to server:", err);
-    }
-
-    setTimeout(() => {
+      console.error("[WhereAmI] Failed to post ride request:", err);
       setIsBooking(false);
-      setRideBooked(true);
-      speakAndTrack(currentLabel.bookedText.replace("[ADDRESS]", homeAddress));
-
-      // Standard deep link trigger to launch Uber with home address dropoff
-      const dropoff = encodeURIComponent(homeAddress);
-      const url = `https://m.uber.com/ul/?action=setPickup&pickup=my_location&dropoff[formatted_address]=${dropoff}`;
-      window.open(url, "_blank");
-    }, 2500);
+    }
   };
 
   return (
@@ -267,7 +278,9 @@ navigator.geolocation.getCurrentPosition(
           {/* Big Where Am I Button */}
           <button
             id="where-am-i-trigger-btn"
+            type="button"
             onClick={(e) => {
+              e.preventDefault();
               createRipple(e);
               handleWhereAmI();
             }}
@@ -304,7 +317,9 @@ navigator.geolocation.getCurrentPosition(
           {/* Big Show Me Home Button */}
           <button
             id="show-home-trigger-btn"
+            type="button"
             onClick={(e) => {
+              e.preventDefault();
               createRipple(e);
               handleShowHome();
             }}
@@ -348,6 +363,7 @@ navigator.geolocation.getCurrentPosition(
 
                 <button
                   id="read-current-loc-btn"
+                  type="button"
                   onClick={() => speakAndTrack(`${translations[preferredLanguage]["whereAmI"] || "Where Am I?"} ${approxArea}`)}
                   disabled={isPlayingAudio}
                   className="flex items-center justify-center gap-2 bg-stone-100 hover:bg-stone-200 text-stone-700 py-3 rounded-xl text-base font-semibold border border-stone-200 transition-all active:scale-[0.97]"
@@ -388,6 +404,7 @@ navigator.geolocation.getCurrentPosition(
                 {/* Read Aloud Button */}
                 <button
                   id="read-home-loc-btn"
+                  type="button"
                   onClick={() => speakAndTrack(`${translations[preferredLanguage]["yourHomeIs"] || "Your home is at:"} ${homeAddress}`)}
                   disabled={isPlayingAudio}
                   className="flex items-center justify-center gap-2 bg-stone-100 hover:bg-stone-200 text-stone-700 py-3 rounded-xl text-base font-semibold border border-stone-200 transition-all active:scale-[0.97]"
@@ -404,6 +421,7 @@ navigator.geolocation.getCurrentPosition(
                 {/* Action 1: Alert Caregiver Button */}
                 <button
                   id="alert-caregiver-sos-btn"
+                  type="button"
                   onClick={(e) => {
                     createRipple(e);
                     handleAlertCaregiver();
@@ -435,6 +453,7 @@ navigator.geolocation.getCurrentPosition(
                 {/* Action 2: Book Uber / Bolt Button */}
                 <button
                   id="book-uber-bolt-btn"
+                  type="button"
                   onClick={(e) => {
                     createRipple(e);
                     handleBookRide();
@@ -489,18 +508,16 @@ navigator.geolocation.getCurrentPosition(
                        "Rides Wey You Call"}
                     </h5>
                     <div className="space-y-2">
-                      {rideRequests.map((ride: any) => (
-                        <div key={ride.id} className="bg-stone-50 border border-stone-200 rounded-xl p-3 flex items-center justify-between">
-                          <div className="flex items-center gap-2.5">
-                            <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-xs shrink-0">
-                              {ride.provider}
-                            </div>
-                            <div className="min-w-0">
-                              <p className="text-xs font-bold text-stone-800 truncate">{ride.destination}</p>
-                              <span className="text-[10px] text-stone-400 font-medium">{ride.timestamp}</span>
-                            </div>
+                       {rideRequests.map((ride: any) => (
+                        <div key={ride.id} className="bg-stone-50 border border-stone-200 rounded-xl p-3 flex items-start gap-2.5">
+                          <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
+                            {ride.provider}
                           </div>
-                          <div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-bold text-stone-800 break-words leading-snug">{ride.destination}</p>
+                            <span className="text-[10px] text-stone-400 font-medium">{ride.timestamp}</span>
+                          </div>
+                          <div className="shrink-0">
                             {ride.status === "pending" && (
                               <span className="text-[10px] bg-amber-50 text-amber-800 font-extrabold px-2 py-1 rounded-full border border-amber-100 animate-pulse">
                                 ⏳ Pending Approval

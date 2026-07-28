@@ -65,8 +65,7 @@ export function registerStateRoutes(app: express.Application): void {
     }
     state.preferredLanguage = language;
     await saveRequestState(req, state, userId);
-    const translated = await getTranslatedState(state);
-    res.json({ success: true, state: translated });
+    res.json({ success: true, preferredLanguage: language });
   });
 
   app.post("/api/state/identity", async (req, res) => {

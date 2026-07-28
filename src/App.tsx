@@ -92,15 +92,8 @@ export default function App() {
   useEffect(() => {
     if (!authSession && !skippedToDemo) {
       setIsLoading(false);
-      return;
     }
-
-    setIsLoading(true);
-    fetchState();
-
-    const interval = setInterval(fetchState, 3000);
-    return () => clearInterval(interval);
-  }, [authSession, skippedToDemo, fetchState, setIsLoading]);
+  }, [authSession, skippedToDemo, setIsLoading]);
 
   const appStateRef = useRef(appState);
   appStateRef.current = appState;

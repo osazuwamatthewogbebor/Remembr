@@ -8,6 +8,7 @@ export function useRideRequests(
   setIsMutating: React.Dispatch<React.SetStateAction<boolean>>
 ) {
   const handleBookRide = useCallback(async (provider: "Uber" | "Bolt", destination: string) => {
+    console.log("[useRideRequests] handleBookRide", provider, destination);
     setIsMutating(true);
     try {
       const response = await fetchWithAuth("/api/state/ride-request", {
@@ -17,10 +18,13 @@ export function useRideRequests(
       });
       if (response.ok) {
         const data = await response.json();
+        console.log("[useRideRequests] ride request success", data);
         setAppState(data.state);
+      } else {
+        console.warn("[useRideRequests] ride request failed", response.status);
       }
     } catch (err) {
-      console.error("Failed to post ride request:", err);
+      console.error("[useRideRequests] ride request error:", err);
     } finally {
       setIsMutating(false);
     }

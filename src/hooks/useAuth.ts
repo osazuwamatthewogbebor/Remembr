@@ -21,6 +21,11 @@ export function useAuth() {
   const handleLogout = () => {
     setAuthSession(null);
     localStorage.removeItem("remembr_session");
+    localStorage.removeItem("remembr_skipped_to_demo");
+    localStorage.removeItem("remembr_is_loved_one_device");
+    localStorage.removeItem("remembr_pairing_code");
+    localStorage.removeItem("remembr_pairing_owner");
+    localStorage.removeItem("remembr_shared_state_key");
   };
 
   return { authSession, setAuthSession, handleLogout };

@@ -119,6 +119,7 @@ export function useReminders(
   }, [fetchWithAuth, setAppState, setIsMutating]);
 
   const handleTriggerHelp = useCallback(async (locationStr: string) => {
+    console.log("[useReminders] handleTriggerHelp", locationStr);
     setIsMutating(true);
     try {
       const response = await fetchWithAuth("/api/state/alert", {
@@ -131,10 +132,13 @@ export function useReminders(
       });
       if (response.ok) {
         const data = await response.json();
+        console.log("[useReminders] alert success", data);
         setAppState(data.state);
+      } else {
+        console.warn("[useReminders] alert failed", response.status);
       }
     } catch (err) {
-      console.error("Failed to trigger SOS help alert:", err);
+      console.error("[useReminders] alert error:", err);
     } finally {
       setIsMutating(false);
     }

@@ -18,7 +18,7 @@ export function useSettings(
       });
       if (response.ok) {
         const data = await response.json();
-        setAppState(data.state);
+        setAppState((prev) => prev ? { ...prev, preferredLanguage: data.preferredLanguage } : prev);
       }
     } catch (err) {
       console.error("Failed to update language:", err);

@@ -82,7 +82,8 @@ export function filterRemindersByFrequency(state: any): any {
   const dayMap = { 0: "sun", 1: "mon", 2: "tue", 3: "wed", 4: "thu", 5: "fri", 6: "sat" };
   const currentDay = dayMap[dayIndex as keyof typeof dayMap];
 
-  const filtered = state.reminders.filter((r: any) => {
+  const reminders = Array.isArray(state.reminders) ? state.reminders : [];
+  const filtered = reminders.filter((r: any) => {
     switch (r.frequency) {
       case "once":
         return !r.acknowledged;

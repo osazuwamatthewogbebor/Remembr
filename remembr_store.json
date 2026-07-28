@@ -55,15 +55,99 @@
     "lng": 3.3512
   },
   "activeNudge": null,
-  "preferredLanguage": "english",
+  "preferredLanguage": "pidgin",
   "activeAlert": {
     "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
-    "location": "Surulere, Lagos",
-    "timestamp": "01:55 PM (Today)",
+    "location": "Lat: 9.0576, Lng: 7.4706",
+    "timestamp": "03:17 PM (Today)",
     "resolved": false,
     "resolvedAt": null
   },
   "sosLogs": [
+    {
+      "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
+      "location": "Lat: 9.0576, Lng: 7.4706",
+      "timestamp": "03:17 PM (Today)",
+      "resolved": false,
+      "resolvedAt": null
+    },
+    {
+      "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
+      "location": "Lat: 9.0576, Lng: 7.4706",
+      "timestamp": "03:17 PM (Today)",
+      "resolved": false,
+      "resolvedAt": null
+    },
+    {
+      "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
+      "location": "Lat: 9.0576, Lng: 7.4706",
+      "timestamp": "03:08 PM (Today)",
+      "resolved": false,
+      "resolvedAt": null
+    },
+    {
+      "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
+      "location": "Lat: 9.0576, Lng: 7.4706",
+      "timestamp": "03:08 PM (Today)",
+      "resolved": false,
+      "resolvedAt": null
+    },
+    {
+      "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
+      "location": "Lat: 9.0576, Lng: 7.4706",
+      "timestamp": "02:57 PM (Today)",
+      "resolved": false,
+      "resolvedAt": null
+    },
+    {
+      "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
+      "location": "Lat: 9.0576, Lng: 7.4706",
+      "timestamp": "02:57 PM (Today)",
+      "resolved": false,
+      "resolvedAt": null
+    },
+    {
+      "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
+      "location": "Lat: 9.0576, Lng: 7.4706",
+      "timestamp": "02:13 PM (Today)",
+      "resolved": false,
+      "resolvedAt": null
+    },
+    {
+      "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
+      "location": "Lat: 9.0576, Lng: 7.4706",
+      "timestamp": "02:13 PM (Today)",
+      "resolved": false,
+      "resolvedAt": null
+    },
+    {
+      "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
+      "location": "Surulere, Lagos",
+      "timestamp": "02:12 PM (Today)",
+      "resolved": false,
+      "resolvedAt": null
+    },
+    {
+      "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
+      "location": "Lat: 9.0576, Lng: 7.4706",
+      "timestamp": "02:12 PM (Today)",
+      "resolved": false,
+      "resolvedAt": null
+    },
+    {
+      "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
+      "location": "Lat: 9.0576, Lng: 7.4706",
+      "timestamp": "02:09 PM (Today)",
+      "resolved": false,
+      "resolvedAt": null
+    },
+    {
+      "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
+      "location": "Lat: 9.0576, Lng: 7.4706",
+      "timestamp": "02:03 PM (Today)",
+      "resolved": false,
+      "resolvedAt": null
+    },
     {
       "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
       "location": "Surulere, Lagos",
@@ -139,6 +223,13 @@
   "identityAnchorMsg": "You are Mama Ngozi. You are safe. Your son Chidi is on his way.",
   "identityAnchorVoiceBase64": null,
   "rideRequests": [
+    {
+      "id": "ride-1785244349624",
+      "status": "pending",
+      "provider": "Uber",
+      "destination": "No. 12, Jane-Obioha Street, off Adeniran Ogunsanya, Jabi, Abuja, Nigeria",
+      "timestamp": "02:12 PM (Today)"
+    },
     {
       "id": "ride-1785243315670",
       "status": "pending",

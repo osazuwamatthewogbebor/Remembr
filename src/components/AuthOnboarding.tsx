@@ -84,7 +84,13 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
       });
 
       if (!response.ok) {
-        const data = await response.json();
+        let data: any = {};
+        try {
+          data = await response.json();
+        } catch (e) {
+          console.error("Device setup response JSON parse failed:", e);
+          throw new Error("Server returned an invalid response. Please try again.");
+        }
         throw new Error(data.error || "Failed to setup device connection.");
       }
 
@@ -151,7 +157,14 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
         }),
       });
 
-      const data = await response.json();
+      let data: any = {};
+      try {
+        data = await response.json();
+      } catch (e) {
+        console.error("Auth response JSON parse failed:", e);
+        throw new Error("Server returned an invalid response. Please try again.");
+      }
+
       if (!response.ok) {
         throw new Error(data.error || "Authentication failed.");
       }
@@ -183,10 +196,15 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
             }),
           });
 
-          if (!onboardResponse.ok) {
-            const errText = await onboardResponse.json();
-            console.warn("Onboarding state creation failed:", errText.error || "Failed to initialize profile.");
-          }
+      if (!response.ok) {
+        let errData: any = {};
+        try {
+          errData = await onboardResponse.json();
+        } catch (e) {
+          console.error("Onboard response JSON parse failed:", e);
+        }
+        console.warn("Onboarding state creation failed:", errData.error || "Failed to initialize profile.");
+      }
         } catch (err: any) {
           console.warn("Onboarding state creation failed:", err);
         }

@@ -21,6 +21,8 @@ export function useAppState(
   const isMounted = useRef(true);
   const isMutatingRef = useRef(isMutating);
   isMutatingRef.current = isMutating;
+  const getFallbackStateRef = useRef(getFallbackState);
+  getFallbackStateRef.current = getFallbackState;
 
   useEffect(() => {
     isMounted.current = true;
@@ -30,29 +32,38 @@ export function useAppState(
   }, []);
 
   const fetchState = useCallback(async () => {
+    console.log("[useAppState] fetchState running, isMutating:", isMutatingRef.current);
     try {
       const response = await fetchWithAuth("/api/state");
+      console.log("[useAppState] fetchState response status:", response.status);
       if (response.ok) {
         const data = await response.json();
+        console.log("[useAppState] fetchState got data, keys:", Object.keys(data));
         if (isMounted.current && !isMutatingRef.current) {
           setAppState(data);
         }
-      } else if (getFallbackState) {
+      } else if (getFallbackStateRef.current) {
         if (isMounted.current && !isMutatingRef.current) {
-          setAppState(getFallbackState());
+          setAppState(getFallbackStateRef.current());
         }
       }
     } catch (err) {
-      console.error("Failed to fetch shared state:", err);
-      if (getFallbackState && isMounted.current && !isMutatingRef.current) {
-        setAppState(getFallbackState());
+      console.error("[useAppState] fetchState error:", err);
+      if (getFallbackStateRef.current && isMounted.current && !isMutatingRef.current) {
+        setAppState(getFallbackStateRef.current());
       }
     } finally {
       if (isMounted.current) {
         setIsLoading(false);
       }
     }
-  }, [fetchWithAuth, getFallbackState]);
+  }, [fetchWithAuth]);
+
+  useEffect(() => {
+    fetchState();
+    const interval = setInterval(fetchState, 3000);
+    return () => clearInterval(interval);
+  }, [fetchState]);
 
   return { appState, setAppState, isLoading, setIsLoading, isMutating, setIsMutating, fetchState };
 }
