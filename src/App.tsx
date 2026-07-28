@@ -8,7 +8,7 @@ import CaregiverDashboard from "./components/CaregiverDashboard";
 import TakeoverModal from "./components/TakeoverModal";
 import AuthOnboarding from "./components/AuthOnboarding";
 import { AppState, Reminder, ReminderIcon, ReminderFrequency } from "./types";
-import { Heart, User, Sparkles, BookOpen, ChevronRight, Activity, ArrowRight, Home, Users, MapPin, Lock, ShieldAlert } from "lucide-react";
+import { Heart, User, Sparkles, BookOpen, ChevronRight, Activity, ArrowRight, Home, Users, MapPin, Lock, ShieldAlert, Check, X, Clock } from "lucide-react";
 import { Language, adjustTimeByHours } from "./utils/translations";
 
 export default function App() {
@@ -33,6 +33,7 @@ export default function App() {
   });
   const [patientTab, setPatientTab] = useState<"home" | "people" | "where" | "who">("home");
   const [currentTakeover, setCurrentTakeover] = useState<Reminder | null>(null);
+  const [rideNotification, setRideNotification] = useState<{ id: string; status: string; provider: string; destination: string; message?: string } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const isMounted = useRef(true);
 
@@ -319,6 +320,24 @@ export default function App() {
         const data = await response.json();
         if (isMounted.current && !isMutating) {
           setAppState(data);
+
+          // Check for ride status changes
+          if (data.rideRequests && appState) {
+            const prevRequests = appState.rideRequests || [];
+            const newRequests = data.rideRequests;
+            newRequests.forEach((newReq: any) => {
+              const prevReq = prevRequests.find((r: any) => r.id === newReq.id);
+              if (prevReq && prevReq.status !== newReq.status) {
+                setRideNotification({
+                  id: newReq.id,
+                  status: newReq.status,
+                  provider: newReq.provider,
+                  destination: newReq.destination,
+                  message: newReq.caregiverMessage,
+                });
+              }
+            });
+          }
         }
       }
     } catch (err) {
@@ -632,6 +651,47 @@ export default function App() {
     }
   };
 
+  const handleApproveRide = async (id: string, message: string) => {
+    setIsMutating(true);
+    try {
+      const response = await fetchWithAuth("/api/state/ride-request/approve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, approve: true, message }),
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setAppState(data.state);
+        if (data.rideUrl) {
+          window.open(data.rideUrl, "_blank");
+        }
+      }
+    } catch (err) {
+      console.error("Failed to approve ride request:", err);
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
+  const handleRejectRide = async (id: string) => {
+    setIsMutating(true);
+    try {
+      const response = await fetchWithAuth("/api/state/ride-request/approve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, approve: false }),
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setAppState(data.state);
+      }
+    } catch (err) {
+      console.error("Failed to reject ride request:", err);
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
   if (!authSession && !skippedToDemo) {
     return (
       <PhoneFrame
@@ -714,6 +774,60 @@ export default function App() {
           onDismiss={handleDismissTakeover}
           preferredLanguage={appState.preferredLanguage || "english"}
         />
+      )}
+
+      {/* Ride Status Notification */}
+      {activeView === "patient" && rideNotification && (
+        <div
+          id="ride-status-notification"
+          className={`absolute top-4 left-4 right-4 p-4 rounded-2xl shadow-lg z-40 animate-scaleUp ${
+            rideNotification.status === "approved"
+              ? "bg-emerald-50 border-2 border-emerald-500"
+              : rideNotification.status === "rejected"
+              ? "bg-stone-100 border-2 border-stone-400"
+              : "bg-amber-50 border-2 border-amber-500"
+          }`}
+        >
+          <div className="flex items-start gap-3">
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+              rideNotification.status === "approved"
+                ? "bg-emerald-500 text-white"
+                : rideNotification.status === "rejected"
+                ? "bg-stone-500 text-white"
+                : "bg-amber-500 text-white"
+            }`}>
+              {rideNotification.status === "approved" ? <Check size={22} /> : 
+               rideNotification.status === "rejected" ? <X size={22} /> : 
+               <Clock size={22} />}
+            </div>
+            <div className="flex-1">
+              <span className="text-[9px] font-extrabold tracking-wider uppercase bg-white/60 px-2 py-0.5 rounded-md">
+                {rideNotification.provider} Ride Update
+              </span>
+              <h4 className="font-display font-extrabold text-stone-900 text-base mt-1 leading-snug">
+                {rideNotification.status === "approved"
+                  ? "Your ride is booked!"
+                  : rideNotification.status === "rejected"
+                  ? "Ride was cancelled"
+                  : "Ride request sent"}
+              </h4>
+              <p className="text-stone-600 text-xs mt-1">
+                Destination: {rideNotification.destination}
+              </p>
+              {rideNotification.message && (
+                <p className="text-stone-700 text-xs mt-1 italic">
+                  "{rideNotification.message}"
+                </p>
+              )}
+            </div>
+          </div>
+          <button
+            onClick={() => setRideNotification(null)}
+            className="mt-3 w-full py-2 bg-white/80 hover:bg-white text-stone-700 font-bold text-xs rounded-xl border border-stone-200 transition-all"
+          >
+            OK
+          </button>
+        </div>
       )}
 
       {/* Full-screen PIN entry overlay inside phone frame */}
@@ -1015,6 +1129,7 @@ export default function App() {
             voiceJournals={appState.voiceJournals || []}
             preferredLanguage={appState.preferredLanguage || "english"}
             activeAlert={appState.activeAlert}
+            rideRequests={appState.rideRequests || []}
             onAddReminder={handleAddReminder}
             onSendNudge={handleSendNudge}
             onResetState={handleResetState}
@@ -1027,6 +1142,8 @@ export default function App() {
             onLanguageChange={handleUpdateLanguage}
             onClearAlert={handleClearAlert}
             onLogout={handleLogout}
+            onApproveRide={handleApproveRide}
+            onRejectRide={handleRejectRide}
             homeAddress={appState.homeAddress || ""}
             identityAnchorMsg={appState.identityAnchorMsg || ""}
             patientPhotoBase64={appState.patientPhotoBase64}

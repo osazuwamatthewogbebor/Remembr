@@ -317,7 +317,7 @@ function filterRemindersByFrequency(state: AppState): AppState {
   const now = new Date();
   const dayIndex = now.getDay();
   const dayMap = { 0: "sun", 1: "mon", 2: "tue", 3: "wed", 4: "thu", 5: "fri", 6: "sat" };
-  const currentDay = dayMap[dayIndex];
+  const currentDay = dayMap[dayIndex as keyof typeof dayMap];
 
   const filtered = state.reminders.filter((r) => {
     switch (r.frequency) {
@@ -510,7 +510,7 @@ app.post("/api/state/ride-request", async (req, res) => {
 
 app.post("/api/state/ride-request/approve", async (req, res) => {
   const { state, userId } = await getRequestState(req);
-  const { id, approve } = req.body;
+  const { id, approve, message } = req.body;
 
   if (!id) {
     return res.status(400).json({ error: "Request ID is required" });
@@ -526,9 +526,21 @@ app.post("/api/state/ride-request/approve", async (req, res) => {
   }
 
   request.status = approve ? "approved" : "rejected";
+  if (message) {
+    request.caregiverMessage = message;
+  }
+
+  if (approve) {
+    const encodedDest = encodeURIComponent(request.destination);
+    if (request.provider === "Uber") {
+      request.rideUrl = `https://m.uber.com/ul/?action=setPickup&dropoff[formatted_address]=${encodedDest}`;
+    } else if (request.provider === "Bolt") {
+      request.rideUrl = `https://bolt.eu/ride?destination=${encodedDest}`;
+    }
+  }
 
   await saveRequestState(req, state, userId);
-  res.json({ success: true, state: await getTranslatedState(state) });
+  res.json({ success: true, state: await getTranslatedState(state), rideUrl: request.rideUrl || null });
 });
 
 app.get("/api/state", async (req, res) => {

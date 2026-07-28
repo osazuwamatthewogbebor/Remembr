@@ -43,6 +43,8 @@ export interface RideRequest {
   provider: "Uber" | "Bolt";
   timestamp: string;
   destination: string;
+  caregiverMessage?: string;
+  rideUrl?: string;
 }
 
 export interface AppState {

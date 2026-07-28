@@ -1,7 +1,7 @@
 /**
  * Text-to-speech audio utility for Remembr.
- * Communicates with the server-side Gemini TTS API, falling back to Web Speech API
- * if the network is unavailable or the API key is not configured.
+ * Communicates with the server-side Gemini/Mistral TTS API.
+ * Falls back to silent playback if both providers are unavailable.
  */
 
 export async function playTtsText(
@@ -53,16 +53,14 @@ export async function playTtsText(
 
     const data = await response.json();
     if (data.audio === "") {
-      if (data.fallbackUnavailable) {
-        console.warn("TTS unavailable (quota exceeded), audio skipped");
-      } else {
-        console.warn("TTS returned empty audio, skipping playback");
-      }
+      console.warn("TTS returned empty audio, skipping playback");
       if (onPlayingStateChange) onPlayingStateChange(false);
       return null;
     }
     if (!data.audio) {
-      throw new Error("No audio payload returned from Gemini TTS");
+      console.warn("TTS returned no audio payload, skipping playback");
+      if (onPlayingStateChange) onPlayingStateChange(false);
+      return null;
     }
 
     // Decode base64 to raw PCM 16-bit
@@ -120,101 +118,9 @@ export async function playTtsText(
       }
     };
   } catch (error) {
-    console.warn("Gemini server-side TTS failed, using Web Speech Synthesis fallback:", error);
-
-    if ("speechSynthesis" in window) {
-      try {
-        // Cancel any ongoing speech
-        window.speechSynthesis.cancel();
-        
-        const utterance = new SpeechSynthesisUtterance(text);
-        
-        let speakLang = "en-US";
-        if (lang === "hausa") speakLang = "ha-NG";
-        else if (lang === "igbo") speakLang = "ig-NG";
-        else if (lang === "yoruba") speakLang = "yo-NG";
-        else if (lang === "english") speakLang = "en-NG";
-        else if (lang === "pidgin") speakLang = "en-NG";
-        
-        utterance.lang = speakLang;
-        utterance.rate = 0.85; // Reassuringly slow and deliberate pace
-        
-        // Safety backup timeout to guarantee the playing spinner resets
-        const wordCount = text.split(/\s+/).length;
-        const estimatedDurationMs = Math.max(5000, (wordCount / 2.5) * 1000 + 4000);
-        
-        let safetyTimeout: any = setTimeout(() => {
-          console.warn("SpeechSynthesis safety timeout triggered (playback taking too long or stalled).");
-          try {
-            window.speechSynthesis.cancel();
-          } catch (e) {}
-          if (onPlayingStateChange) onPlayingStateChange(false);
-        }, estimatedDurationMs);
-
-        const clearSafety = () => {
-          if (safetyTimeout) {
-            clearTimeout(safetyTimeout);
-            safetyTimeout = null;
-          }
-        };
-
-        utterance.onend = () => {
-          clearSafety();
-          if (onPlayingStateChange) onPlayingStateChange(false);
-        };
-        
-        // "interrupted" or "canceled" are standard events when we stop/override voice, ignore those.
-        utterance.onerror = (e) => {
-          clearSafety();
-          if (e.error !== "interrupted" && e.error !== "canceled") {
-            console.warn("SpeechSynthesis non-fatal error event:", e.error, e);
-          }
-          if (onPlayingStateChange) onPlayingStateChange(false);
-        };
-
-        // Try to match a voice
-        const voices = window.speechSynthesis.getVoices();
-        const setVoice = () => {
-          const updatedVoices = window.speechSynthesis.getVoices();
-          const selectedVoice = updatedVoices.find(v => v.lang === speakLang) ||
-                                updatedVoices.find(v => v.lang.startsWith(speakLang.split("-")[0])) ||
-                                updatedVoices.find(v => v.lang.startsWith("en")) ||
-                                updatedVoices[0];
-          if (selectedVoice) {
-            utterance.voice = selectedVoice;
-          }
-        };
-
-        if (voices && voices.length > 0) {
-          setVoice();
-        } else {
-          // If voices are loading asynchronously, listen for change
-          window.speechSynthesis.onvoiceschanged = () => {
-            setVoice();
-          };
-        }
-
-        window.speechSynthesis.speak(utterance);
-        
-        return {
-          stop: () => {
-            clearSafety();
-            try {
-              window.speechSynthesis.cancel();
-            } catch (e) {}
-            if (onPlayingStateChange) onPlayingStateChange(false);
-          }
-        };
-      } catch (speechErr) {
-        console.error("SpeechSynthesis speak call threw exception:", speechErr);
-        if (onPlayingStateChange) onPlayingStateChange(false);
-        return null;
-      }
-    } else {
-      if (onPlayingStateChange) onPlayingStateChange(false);
-      console.error("No TTS option available (speechSynthesis missing in window).");
-      return null;
-    }
+    console.warn("TTS playback failed:", error);
+    if (onPlayingStateChange) onPlayingStateChange(false);
+    return null;
   }
 }
 
