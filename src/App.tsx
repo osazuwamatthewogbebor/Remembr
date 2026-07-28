@@ -313,6 +313,31 @@ export default function App() {
     }
   }, [appState?.activeNudge?.id, appState?.activeNudge]);
 
+  const getDemoState = (): AppState => ({
+    patientName: "Mama Ngozi",
+    reminders: [
+      { id: "rem-1", title: "Take your morning tablets", time: "08:00 AM", icon: "pill", acknowledged: false, acknowledgedAt: null, frequency: "daily" },
+      { id: "rem-2", title: "Drink a glass of water", time: "11:30 AM", icon: "water", acknowledged: false, acknowledgedAt: null, frequency: "daily" },
+      { id: "rem-3", title: "Chidi is visiting", time: "04:00 PM", icon: "person", acknowledged: false, acknowledgedAt: null, frequency: "weekly" },
+    ],
+    contacts: [
+      { id: "con-1", name: "Chidi", relationship: "Your Son", bgColor: "bg-amber-100 text-amber-800 border-amber-200", voiceIntro: "This is your son, Chidi. He visits you every weekend and loves your jollof rice." },
+      { id: "con-2", name: "Amaka", relationship: "Your Daughter", bgColor: "bg-teal-100 text-teal-800 border-teal-200", voiceIntro: "This is your daughter, Amaka. She lives in Lekki and calls you every evening." },
+      { id: "con-3", name: "Blessing", relationship: "Close Friend", bgColor: "bg-rose-100 text-rose-800 border-rose-200", voiceIntro: "This is your close friend, Blessing. You have been friends since high school in Enugu." },
+    ],
+    homeAddress: "No. 12, Jane-Obioha Street, off Adeniran Ogunsanya, Surulere, Lagos, Nigeria",
+    homeCoordinates: { lat: 6.4952, lng: 3.3512 },
+    activeNudge: null,
+    preferredLanguage: "english",
+    activeAlert: null,
+    sosLogs: [],
+    voiceJournals: [],
+    patientPhotoBase64: null,
+    identityAnchorMsg: "You are Mama Ngozi. You are safe. Your son Chidi is on his way.",
+    identityAnchorVoiceBase64: null,
+    rideRequests: [],
+  });
+
   const fetchState = async () => {
     try {
       const response = await fetchWithAuth("/api/state");
@@ -339,9 +364,16 @@ export default function App() {
             });
           }
         }
+      } else if (skippedToDemo && !authSession) {
+        if (isMounted.current && !isMutating) {
+          setAppState(getDemoState());
+        }
       }
     } catch (err) {
       console.error("Failed to fetch shared state:", err);
+      if (skippedToDemo && !authSession && isMounted.current && !isMutating) {
+        setAppState(getDemoState());
+      }
     } finally {
       if (isMounted.current) {
         setIsLoading(false);
@@ -773,6 +805,7 @@ export default function App() {
           onDone={handleAcknowledge}
           onDismiss={handleDismissTakeover}
           preferredLanguage={appState.preferredLanguage || "english"}
+          patientName={appState.patientName}
         />
       )}
 

@@ -10,9 +10,10 @@ interface TakeoverModalProps {
   onDone: (id: string) => void;
   onDismiss: () => void;
   preferredLanguage: Language;
+  patientName: string;
 }
 
-export default function TakeoverModal({ reminder, onDone, onDismiss, preferredLanguage }: TakeoverModalProps) {
+export default function TakeoverModal({ reminder, onDone, onDismiss, preferredLanguage, patientName }: TakeoverModalProps) {
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [currentAudio, setCurrentAudio] = useState<any>(null);
   const [ripples, setRipples] = useState<{ x: number; y: number; id: number }[]>([]);
@@ -77,7 +78,7 @@ export default function TakeoverModal({ reminder, onDone, onDismiss, preferredLa
       currentAudio.stop();
     }
     
-    const greeting = getGreeting(preferredLanguage, "Mama Ngozi");
+    const greeting = getGreeting(preferredLanguage, patientName || "Mama Ngozi");
     const timeToText = translations[preferredLanguage]["timeTo"] || "It is time to:";
     const playText = `${greeting}. ${timeToText} ${reminder.title}`;
 

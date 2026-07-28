@@ -343,6 +343,26 @@ function filterRemindersByFrequency(state: AppState): AppState {
   return { ...state, reminders: filtered };
 }
 
+async function getPatientNameForUser(userId: string): Promise<string> {
+  const supabase = getSupabase();
+  if (!supabase) return "Mama Ngozi";
+
+  try {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("patient_name")
+      .eq("id", userId)
+      .single();
+
+    if (error || !data || !data.patient_name) {
+      return "Mama Ngozi";
+    }
+    return data.patient_name;
+  } catch {
+    return "Mama Ngozi";
+  }
+}
+
 async function getRequestState(req: express.Request): Promise<{ state: AppState; userId: string | null }> {
   const authHeader = req.headers.authorization || req.headers["x-user-id"];
   let userId: string | null = null;
@@ -362,7 +382,8 @@ async function getRequestState(req: express.Request): Promise<{ state: AppState;
 
     let state = await loadUserState(effectiveUserId);
     if (!state) {
-      state = getDefaultOnboardedState("Mama Ngozi");
+      const patientName = await getPatientNameForUser(effectiveUserId);
+      state = getDefaultOnboardedState(patientName);
       await saveUserState(effectiveUserId, state);
     }
     return { state, userId: effectiveUserId };
