@@ -2,7 +2,6 @@ import express from "express";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import { AppState } from "../src/types";
-import dotenv from "dotenv";
 
 import { handleTTSRoute } from "./tts";
 import { getTranslatedState } from "./translation";
@@ -25,7 +24,6 @@ import { registerNudgeRoutes } from "./routes/nudge";
 import { registerDeviceRoutes } from "./routes/device";
 import { registerWisdomRoute } from "./routes/wisdom";
 
-dotenv.config();
 
 export const app = express();
 const PORT = 5000;

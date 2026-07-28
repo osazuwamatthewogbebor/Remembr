@@ -1,6 +1,8 @@
 import express from "express";
 import { GoogleGenAI, Modality } from "@google/genai";
 import { getAi } from "./ai";
+import dotenv from "dotenv";
+dotenv.config();
 
 
 const MISTRAL_API_KEY = process.env.MISTRAL_API_KEY || "";
@@ -89,19 +91,17 @@ export async function handleTTSRoute(req: express.Request, res: express.Response
     const isQuotaExceeded =
       error.status === 429 ||
       (error.message && (error.message.includes("RESOURCE_EXHAUSTED") || error.message.includes("quota")));
-    if (isQuotaExceeded) {
-      console.warn("Gemini TTS quota exceeded, attempting Mistral fallback");
-      if (lang === "english" || !lang) {
-        const mistralAudio = await tryMistralTTS(text);
-        if (mistralAudio) {
-          res.json({ audio: mistralAudio, quotaExceeded: true });
-          return;
-        }
+    const isNetworkOrServerError = !error.status || error.status >= 500;
+
+    if (isQuotaExceeded || isNetworkOrServerError) {
+      console.warn("Gemini TTS unavailable, attempting Mistral English fallback");
+      const mistralAudio = await tryMistralTTS(text);
+      if (mistralAudio) {
+        res.json({ audio: mistralAudio, englishOnly: true });
+        return;
       }
-      res.json({ audio: "", fallbackUnavailable: true });
-      return;
     }
     console.error("Gemini TTS API error:", error);
-    res.status(500).json({ error: error.message || "An error occurred with Gemini TTS generation" });
+    res.status(500).json({ error: error.message || "An error occurred with Gemini TTS generation", englishOnly: true });
   }
 }

@@ -78,6 +78,7 @@ export default function WhoAmIScreen({
 }: WhoAmIScreenProps) {
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [currentAudio, setCurrentAudio] = useState<any>(null);
+  const [ttsEnglishOnly, setTtsEnglishOnly] = useState(false);
 
   const labels = whoTranslations[preferredLanguage] || whoTranslations.english;
   const comfortingMessage = identityAnchorMsg || labels.reassureDefault;
@@ -95,7 +96,8 @@ export default function WhoAmIScreen({
       textToSpeak,
       (playing) => setIsPlayingAudio(playing),
       preferredLanguage,
-      identityAnchorVoiceBase64 || undefined
+      identityAnchorVoiceBase64 || undefined,
+      () => setTtsEnglishOnly(true)
     );
     setCurrentAudio(audioInstance);
   };
@@ -115,6 +117,12 @@ export default function WhoAmIScreen({
             {labels.subtitle}
           </p>
         </div>
+
+        {ttsEnglishOnly && (
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs font-bold text-amber-800 animate-fadeIn select-none">
+            {translations[preferredLanguage]["englishOnlyNotice"] || "English voice only for now"}
+          </div>
+        )}
 
         {/* Identity Anchor Card (The visual container) */}
         <div className="bg-white rounded-3xl border-2 border-amber-100 shadow-md p-6 space-y-5 text-center relative overflow-hidden">

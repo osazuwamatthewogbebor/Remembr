@@ -17,6 +17,7 @@ export default function TakeoverModal({ reminder, onDone, onDismiss, preferredLa
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [currentAudio, setCurrentAudio] = useState<any>(null);
   const [ripples, setRipples] = useState<{ x: number; y: number; id: number }[]>([]);
+  const [ttsEnglishOnly, setTtsEnglishOnly] = useState(false);
 
   const createRipple = (event: React.MouseEvent<HTMLButtonElement>) => {
     const button = event.currentTarget;
@@ -86,7 +87,8 @@ export default function TakeoverModal({ reminder, onDone, onDismiss, preferredLa
       playText,
       (playing) => setIsPlayingAudio(playing),
       preferredLanguage,
-      reminder.voiceBase64
+      reminder.voiceBase64,
+      () => setTtsEnglishOnly(true)
     );
     setCurrentAudio(audioInstance);
   };
@@ -137,6 +139,12 @@ export default function TakeoverModal({ reminder, onDone, onDismiss, preferredLa
         <p className="text-lg text-stone-300 max-w-[280px]">
           {translations[preferredLanguage]["pleaseDo"] || "Please do this task now."}
         </p>
+
+        {ttsEnglishOnly && (
+          <div className="mt-3 bg-amber-500/10 border border-amber-400/30 rounded-xl p-3 text-xs font-bold text-amber-200 animate-fadeIn select-none">
+            {translations[preferredLanguage]["englishOnlyNotice"] || "English voice only for now"}
+          </div>
+        )}
 
         {/* Speak Aloud Trigger */}
         <button

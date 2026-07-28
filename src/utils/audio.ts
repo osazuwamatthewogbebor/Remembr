@@ -20,7 +20,8 @@ export async function playTtsText(
   text: string,
   onPlayingStateChange?: (playing: boolean) => void,
   lang?: string,
-  customVoiceBase64?: string
+  customVoiceBase64?: string,
+  onEnglishOnly?: () => void
 ): Promise<any> {
   // If caregiver recorded their own voice, play it directly
   if (customVoiceBase64) {
@@ -64,15 +65,12 @@ export async function playTtsText(
     }
 
     const data = await response.json();
-    if (data.audio === "") {
-      console.warn("TTS returned empty audio, falling back to Web Speech API");
-      if (onPlayingStateChange) onPlayingStateChange(false);
-      return speakWithWebSpeech(text, lang || "english");
+    if (data.englishOnly) {
+      onEnglishOnly?.();
     }
     if (!data.audio) {
-      console.warn("TTS returned no audio payload, falling back to Web Speech API");
       if (onPlayingStateChange) onPlayingStateChange(false);
-      return speakWithWebSpeech(text, lang || "english");
+      return { stop: () => {} };
     }
 
     // Decode base64 to raw PCM 16-bit
@@ -130,9 +128,9 @@ export async function playTtsText(
       }
     };
   } catch (error) {
-    console.warn("TTS playback failed, falling back to Web Speech API:", error);
+    console.error("TTS playback failed:", error);
     if (onPlayingStateChange) onPlayingStateChange(false);
-    return speakWithWebSpeech(text, lang || "english");
+    return { stop: () => {} };
   }
 }
 

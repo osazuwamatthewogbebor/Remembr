@@ -27,6 +27,7 @@ export default function WhereAmIScreen({
   const [showHomeCard, setShowHomeCard] = useState(false);
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [currentAudio, setCurrentAudio] = useState<any>(null);
+  const [ttsEnglishOnly, setTtsEnglishOnly] = useState(false);
 
   // Security Emergency states
   const [isAlerting, setIsAlerting] = useState(false);
@@ -199,7 +200,7 @@ navigator.geolocation.getCurrentPosition(
 
   const speakAndTrack = async (text: string) => {
     try {
-      const audioInstance = await playTtsText(text, (playing) => setIsPlayingAudio(playing), preferredLanguage);
+      const audioInstance = await playTtsText(text, (playing) => setIsPlayingAudio(playing), preferredLanguage, undefined, () => setTtsEnglishOnly(true));
       setCurrentAudio(audioInstance);
     } catch (e) {
       console.warn("TTS playback failed:", e);
@@ -272,6 +273,12 @@ navigator.geolocation.getCurrentPosition(
             {currentLabel.sub}
           </p>
         </div>
+
+        {ttsEnglishOnly && (
+          <div className="mb-4 bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs font-bold text-amber-800 animate-fadeIn select-none">
+            {translations[preferredLanguage]["englishOnlyNotice"] || "English voice only for now"}
+          </div>
+        )}
 
         {/* Center Control Panel */}
         <div className="flex-1 flex flex-col justify-center gap-6 my-auto max-w-sm mx-auto w-full">

@@ -32,6 +32,7 @@ export const translations: Record<Language, Record<string, string>> = {
     sosTitle: "GET HELP NOW",
     sosSubtitle: "Click to send emergency alert to family",
     sending: "Sending...",
+    englishOnlyNotice: "English voice only for now",
     dismiss: "Dismiss",
   },
   hausa: {
@@ -65,6 +66,8 @@ export const translations: Record<Language, Record<string, string>> = {
     sosTitle: "NEMI TAIMAKO YANZU",
     sosSubtitle: "Danna don aika sanarwar gaggawa ga iyali",
     sending: "Aika...",
+    englishOnlyNotice: "Muryar turanci kacalle a yanzu",
+    dismiss: "Dismiss",
   },
   igbo: {
     hello: "Ndeewo",
@@ -97,6 +100,7 @@ export const translations: Record<Language, Record<string, string>> = {
     sosTitle: "NTA TAIMAKO UGBU A",
     sosSubtitle: "Pịa ka iziga ndị ezinụlọ ozi mberede",
     sending: "Iziga...",
+    englishOnlyNotice: "Olubeekee naanị ugbu a",
     dismiss: "Hapụ",
   },
   yoruba: {
@@ -130,6 +134,7 @@ export const translations: Record<Language, Record<string, string>> = {
     sosTitle: "GBA IRANLOWO NISINYI",
     sosSubtitle: "Tẹ lati fi ifitonileti pajawiri ranṣẹ si ẹbi",
     sending: "Fi ranṣẹ...",
+    englishOnlyNotice: "Ohun Gẹẹsi nikan ni bayi",
     dismiss: "Fi sile",
   },
   pidgin: {
@@ -163,6 +168,7 @@ export const translations: Record<Language, Record<string, string>> = {
     sosTitle: "HELP ME NOW",
     sosSubtitle: "Touch here make we send emergency message to your family",
     sending: "De send...",
+    englishOnlyNotice: "English voice dey only for now",
     dismiss: "Dismiss",
   },
 };

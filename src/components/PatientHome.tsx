@@ -205,6 +205,10 @@ export default function PatientHome({
             setUploadSuccess(true);
             setTimeout(() => setUploadSuccess(false), 3000);
           }
+        } else if (data.englishOnly) {
+          console.warn("TTS English-only fallback: no audio to save for voice journal");
+          setUploadSuccess(true);
+          setTimeout(() => setUploadSuccess(false), 3000);
         } else {
           throw new Error("No audio returned from server tts API");
         }

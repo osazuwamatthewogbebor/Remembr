@@ -1,6 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 
-let aiInstance: ReturnType<typeof GoogleGenAI> | null = null;
+let aiInstance: InstanceType<typeof GoogleGenAI> | null = null;
 
 export function getAi() {
   if (!aiInstance) {

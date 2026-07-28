@@ -15,6 +15,7 @@ export default function PeopleScreen({ contacts, activeTab, onTabChange, preferr
   const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [currentAudio, setCurrentAudio] = useState<any>(null);
+  const [ttsEnglishOnly, setTtsEnglishOnly] = useState(false);
 
   const getInitials = (name: string) => {
     return name
@@ -32,7 +33,8 @@ export default function PeopleScreen({ contacts, activeTab, onTabChange, preferr
       contact.voiceIntro,
       (playing) => setIsPlayingAudio(playing),
       preferredLanguage,
-      contact.voiceBase64
+      contact.voiceBase64,
+      () => setTtsEnglishOnly(true)
     );
     setCurrentAudio(audioInstance);
   };
@@ -130,6 +132,12 @@ export default function PeopleScreen({ contacts, activeTab, onTabChange, preferr
                 {translations[preferredLanguage]["companionScreen"] || "Tap any face to hear who they are."}
               </p>
             </div>
+
+            {ttsEnglishOnly && (
+              <div className="mb-4 bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs font-bold text-amber-800 animate-fadeIn select-none">
+                {translations[preferredLanguage]["englishOnlyNotice"] || "English voice only for now"}
+              </div>
+            )}
 
             <div id="contacts-grid" className="grid grid-cols-2 gap-4">
               {contacts.map((contact) => (

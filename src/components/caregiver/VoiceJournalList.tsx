@@ -40,7 +40,9 @@ export default function VoiceJournalList({ voiceJournals, patientName, preferred
           (playing) => {
             if (!playing) setPlayingJournalId(null);
           },
-          preferredLanguage
+          preferredLanguage,
+          undefined,
+          undefined
         );
         if (ttsResult) setActiveTtsStop(ttsResult);
       } catch (e) {
