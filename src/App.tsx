@@ -61,9 +61,10 @@ export default function App() {
   const { currentTakeover, setCurrentTakeover, rideNotification, setRideNotification, handleDismissTakeover } = takeoverHook;
   const geoResult = useGeolocation(appState);
   const { hourShift, adjustedReminders } = geoResult;
-  const passcodeHook = usePasscode(() => {
+  const handlePasscodeVerified = useCallback(() => {
     setActiveView("caregiver");
-  });
+  }, [setActiveView]);
+  const passcodeHook = usePasscode(handlePasscodeVerified, appState?.passcode);
   const { activePasscode, passcodeVerificationOpen, enteredPasscode, passcodeError, openPasscodeVerification, handlePinPress, handleBackspace, setPasscodeVerificationOpen, setEnteredPasscode } = passcodeHook;
 
   const remindersResult = useReminders(

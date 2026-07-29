@@ -157,6 +157,26 @@ export async function getPatientNameForUser(userId: string): Promise<string> {
   }
 }
 
+export async function getPasscodeForUser(userId: string): Promise<string | null> {
+  const supabase = getSupabase();
+  if (!supabase) return null;
+
+  try {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("passcode")
+      .eq("id", userId)
+      .single();
+
+    if (error || !data || !data.passcode) {
+      return null;
+    }
+    return data.passcode;
+  } catch {
+    return null;
+  }
+}
+
 export async function getRequestState(req: express.Request): Promise<{ state: AppState; userId: string | null }> {
   const authHeader = req.headers.authorization || req.headers["x-user-id"];
   let userId: string | null = null;
@@ -179,6 +199,11 @@ export async function getRequestState(req: express.Request): Promise<{ state: Ap
       const patientName = await getPatientNameForUser(effectiveUserId);
       state = getDefaultOnboardedState(patientName);
       await saveUserState(effectiveUserId, state);
+    }
+
+    const passcode = await getPasscodeForUser(effectiveUserId);
+    if (passcode && !state.passcode) {
+      state = { ...state, passcode };
     }
     return { state, userId: effectiveUserId };
   }

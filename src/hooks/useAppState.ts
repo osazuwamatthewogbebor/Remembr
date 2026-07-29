@@ -35,10 +35,8 @@ export function useAppState(
     console.log("[useAppState] fetchState running, isMutating:", isMutatingRef.current);
     try {
       const response = await fetchWithAuth("/api/state");
-      console.log("[useAppState] fetchState response status:", response.status);
       if (response.ok) {
         const data = await response.json();
-        console.log("[useAppState] fetchState got data, keys:", Object.keys(data));
         if (isMounted.current && !isMutatingRef.current) {
           setAppState(data);
         }

@@ -8,16 +8,17 @@ function isDemoMode(): boolean {
   return false;
 }
 
-export function usePasscode(onVerified?: () => void) {
+export function usePasscode(onVerified?: () => void, serverPasscode?: string) {
   const [passcode, setPasscode] = useState<string>("");
   const [passcodeVerificationOpen, setPasscodeVerificationOpen] = useState(false);
   const [enteredPasscode, setEnteredPasscode] = useState("");
   const [passcodeError, setPasscodeError] = useState(false);
 
   const getStoredPasscode = useCallback(() => {
-    if (typeof window === "undefined") return "";
-    return (localStorage.getItem("remembr_passcode") || "").trim();
-  }, []);
+    if (typeof window === "undefined") return serverPasscode || "";
+    const stored = (localStorage.getItem("remembr_passcode") || "").trim();
+    return stored || serverPasscode || "";
+  }, [serverPasscode]);
 
   const syncStoredPasscode = useCallback(() => {
     setPasscode(getStoredPasscode());
