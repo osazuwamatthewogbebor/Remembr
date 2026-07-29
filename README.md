@@ -61,22 +61,22 @@ A comprehensive web dashboard giving you full visibility and control:
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                        Frontend                              │
-│  React + TypeScript + Tailwind CSS                           │
-│  - Patient Home Screen                                       │
-│  - Caregiver Dashboard                                       │
-│  - Auth / Onboarding                                         │
+│                        Frontend                             │
+│  React + TypeScript + Tailwind CSS                          │
+│  - Patient Home Screen                                      │
+│  - Caregiver Dashboard                                      │
+│  - Auth / Onboarding                                        │
 └───────────────────────┬─────────────────────────────────────┘
                         │ HTTPS / JSON
                         ▼
 ┌─────────────────────────────────────────────────────────────┐
-│                    Backend                                   │
-│  Express.js + TypeScript                                     │
-│  - REST API                                                  │
-│  - Supabase Auth & Database                                  │
-│  - Gemini AI / Mistral AI (TTS & translation)                │
-│  - TTS Audio Generation                                      │
-│  - State Management                                          │
+│                    Backend                                  │
+│  Express.js + TypeScript                                    │
+│  - REST API                                                 │
+│  - Supabase Auth & Database                                 │
+│  - Gemini AI / Mistral AI (TTS & translation)               │
+│  - TTS Audio Generation                                     │
+│  - State Management                                         │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -167,24 +167,6 @@ npm start
 
 ## Screenshots
 
-### Caregiver Portal — Family Overview
-<p align="center">
-  <img src="assets/care-giver-portal-family.png" alt="Caregiver portal family overview">
-</p>
-
-*The caregiver dashboard shows the patient's profile, daily reminders, and quick access to SOS alerts and ride requests.*
-### Caregiver Portal — Schedule & Reminders
-<p align="center">
-  <img src="assets/care-giver-portal-schedule.png" alt="Caregiver portal schedule">
-</p>
-
-*Reminders are displayed as a clear timeline. Caregivers can add medications, appointments, and voice notes.*
-### Caregiver Portal — SOS & Emergency
-<p align="center">
-  <img src="assets/care-giver-portal-sos.png" alt="Caregiver portal SOS">
-</p>
-
-*Live SOS alerts appear instantly. Caregivers can approve ride requests and see the patient's last known location.*
 ### Loved-One Portal — Home Screen
 <p align="center">
   <img src="assets/loved-one-portalA.png" alt="Loved one portal home">
@@ -215,6 +197,25 @@ npm start
 </p>
 
 *The identity anchor card reinforces who the patient is and who their family is, reducing confusion and anxiety.*
+
+### Caregiver Portal — Family Overview
+<p align="center">
+  <img src="assets/care-giver-portal-family.png" alt="Caregiver portal family overview">
+</p>
+
+*The caregiver dashboard shows the patient's profile, daily reminders, and quick access to SOS alerts and ride requests.*
+### Caregiver Portal — Schedule & Reminders
+<p align="center">
+  <img src="assets/care-giver-portal-schedule.png" alt="Caregiver portal schedule">
+</p>
+
+*Reminders are displayed as a clear timeline. Caregivers can add medications, appointments, and voice notes.*
+### Caregiver Portal — SOS & Emergency
+<p align="center">
+  <img src="assets/care-giver-portal-sos.png" alt="Caregiver portal SOS">
+</p>
+
+*Live SOS alerts appear instantly. Caregivers can approve ride requests and see the patient's last known location.*
 ---
 
 ## Caregiver Tips
