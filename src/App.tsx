@@ -573,6 +573,7 @@ export default function App() {
             onResetState={handleResetState}
             passcode={activePasscode}
             onPasscodeChange={handlePasscodeChange}
+            pairingCode={appState?.pairingCode}
             onUpdateReminderVoice={handleUpdateReminderVoice}
             onUpdateContactVoice={handleUpdateContactVoice}
             onAddContact={handleAddContact}

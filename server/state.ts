@@ -202,8 +202,12 @@ export async function getRequestState(req: express.Request): Promise<{ state: Ap
     }
 
     const passcode = await getPasscodeForUser(effectiveUserId);
+    const pairingCode = getDeviceCode(effectiveUserId);
     if (passcode && !state.passcode) {
       state = { ...state, passcode };
+    }
+    if (!state.pairingCode) {
+      state = { ...state, pairingCode };
     }
     return { state, userId: effectiveUserId };
   }

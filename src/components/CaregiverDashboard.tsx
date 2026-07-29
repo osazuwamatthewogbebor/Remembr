@@ -47,6 +47,7 @@ interface CaregiverDashboardProps {
   onResetState: () => Promise<void>;
   passcode: string;
   onPasscodeChange: (newPasscode: string) => void;
+  pairingCode?: string;
   onUpdateReminderVoice: (id: string, voiceBase64: string | null) => Promise<void>;
   onUpdateContactVoice: (id: string, voiceBase64: string | null) => Promise<void>;
   onAddContact: (name: string, relationship: string, voiceIntro: string, avatarBase64: string | null) => Promise<void>;
@@ -164,6 +165,7 @@ export default function CaregiverDashboard({
   onResetState,
   passcode,
   onPasscodeChange,
+  pairingCode,
   onUpdateReminderVoice,
   onUpdateContactVoice,
   onAddContact,
@@ -621,7 +623,7 @@ export default function CaregiverDashboard({
               </p>
               <div className="rounded-xl border border-amber-200 bg-white px-3 py-3 text-center">
                 <p className="text-[10px] font-extrabold uppercase tracking-wider text-stone-400">PAIRING CODE</p>
-                <p className="mt-1 text-2xl font-black tracking-[0.25em] text-stone-900">{passcode || "—"}</p>
+                <p className="mt-1 text-2xl font-black tracking-[0.25em] text-stone-900">{pairingCode || "—"}</p>
               </div>
             </div>
 

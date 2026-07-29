@@ -63,4 +63,5 @@ export interface AppState {
   identityAnchorVoiceBase64?: string | null;
   rideRequests?: RideRequest[];
   passcode?: string;
+  pairingCode?: string;
 }
