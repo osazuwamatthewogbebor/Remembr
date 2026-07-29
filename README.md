@@ -6,7 +6,7 @@
 
 ## Why We Built This
 
-As our loved ones age, simple daily routines—like keeping track of medications, staying on schedule, or finding their way home—can become overwhelming. Standard smartphones are often cluttered with tiny text, complex menus, and passwords, creating unnecessary frustration for older adults.
+As our loved ones age, simple daily routines; like keeping track of medications, staying on schedule, or finding their way home, can become overwhelming. Standard smartphones are often cluttered with tiny text, complex menus, and passwords, creating unnecessary frustration for older adults.
 
 At the same time, family caregivers face a constant balancing act. They worry about an aging parent's safety, location, and daily well-being while managing their own busy lives. They need a simple, respectful way to stay connected and provide support without taking away their loved one's independence.
 
