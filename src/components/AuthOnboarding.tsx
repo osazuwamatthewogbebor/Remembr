@@ -145,7 +145,7 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
 
     try {
       const endpoint = isSignUp ? "/api/auth/signup" : "/api/auth/signin";
-      const response = await fetch(endpoint, {
+      const response = await fetch(getApiUrl(endpoint), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
