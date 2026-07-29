@@ -168,36 +168,68 @@ npm start
 ## Screenshots
 
 ### Caregiver Portal — Family Overview
-![Caregiver portal family overview](assets/care-giver-portal-family.png)
+<div align="center">
+  ![Caregiver portal family overview](assets/care-giver-portal-family.png)
+</div>
+
 *The caregiver dashboard shows the patient's profile, daily reminders, and quick access to SOS alerts and ride requests.*
 
+
 ### Caregiver Portal — Schedule & Reminders
-![Caregiver portal schedule](assets/care-giver-portal-schedule.png)
+<div align="center">
+  ![Caregiver portal schedule](assets/care-giver-portal-schedule.png)
+</div>
+
 *Reminders are displayed as a clear timeline. Caregivers can add medications, appointments, and voice notes.*
 
+
 ### Caregiver Portal — SOS & Emergency
-![Caregiver portal SOS](assets/care-giver-portal-sos.png)
+<div align="center">
+  ![Caregiver portal SOS](assets/care-giver-portal-sos.png)
+</div>
+
 *Live SOS alerts appear instantly. Caregivers can approve ride requests and see the patient's last known location.*
 
+
 ### Loved-One Portal — Home Screen
-![Loved one portal home](assets/loved-one-portalA.png)
+<div align="center">
+  ![Loved one portal home](assets/loved-one-portalA.png)
+</div>
+
 *The patient's home screen uses large buttons, high contrast, and voice guidance for easy interaction.*
 
+
 ### Loved-One Portal — Task Flow
-![Loved one portal task flow](assets/loved-one-portalB.png)
+<div align="center">
+  ![Loved one portal task flow](assets/loved-one-portalB.png)
+</div>
+
 *Reminders appear as simple, spoken prompts. The patient can acknowledge tasks with one tap.*
 
+
 ### Loved-One Portal — Family Contacts
-![Loved one portal family contacts](assets/loved-one-portal-family.png)
+<div align="center">
+  ![Loved one portal family contacts](assets/loved-one-portal-family.png)
+</div>
+
 *Tap any face to hear a caregiver-recorded introduction: "This is your son, Chidi."*
 
+
 ### Loved-One Portal — Where Am I?
-![Loved one portal location](assets/loved-one-portal-location.png)
+<div align="center">
+  ![Loved one portal location](assets/loved-one-portal-location.png)
+</div>
+
 *The "Where Am I?" screen speaks the current location and nearby landmarks in the patient's preferred language.*
 
+
 ### Loved-One Portal — Who Am I?
-![Loved one portal identity](assets/loved-one-portal-who-am-i.png)
+<div align="center">
+  ![Loved one portal identity](assets/loved-one-portal-who-am-i.png)
+</div>
+
 *The identity anchor card reinforces who the patient is and who their family is, reducing confusion and anxiety.*
+
 
 ---
 
