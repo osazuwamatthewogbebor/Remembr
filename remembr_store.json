@@ -59,11 +59,18 @@
   "activeAlert": {
     "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
     "location": "Lat: 9.0576, Lng: 7.4706",
-    "timestamp": "03:17 PM (Today)",
+    "timestamp": "09:17 AM (Today)",
     "resolved": false,
     "resolvedAt": null
   },
   "sosLogs": [
+    {
+      "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
+      "location": "Lat: 9.0576, Lng: 7.4706",
+      "timestamp": "09:17 AM (Today)",
+      "resolved": false,
+      "resolvedAt": null
+    },
     {
       "message": "🚨 Emergency SOS! Mama Ngozi clicked 'Get Help'!",
       "location": "Lat: 9.0576, Lng: 7.4706",
