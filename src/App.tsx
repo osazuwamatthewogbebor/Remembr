@@ -93,9 +93,10 @@ export default function App() {
 
   useEffect(() => {
     if (!authSession && !skippedToDemo) {
+      setAppState(null);
       setIsLoading(false);
     }
-  }, [authSession, skippedToDemo, setIsLoading]);
+  }, [authSession, skippedToDemo, setAppState, setIsLoading]);
 
   const appStateRef = useRef(appState);
   appStateRef.current = appState;
@@ -155,8 +156,13 @@ export default function App() {
       >
         <AuthOnboarding
           onAuthSuccess={(session) => {
+            setSkippedToDemo(false);
+            localStorage.removeItem("remembr_skipped_to_demo");
+            localStorage.removeItem("remembr_is_loved_one_device");
+            setAppState(null);
             setAuthSession(session);
             localStorage.setItem("remembr_session", JSON.stringify(session));
+            setActiveView("landing");
             setIsLoading(true);
           }}
           onSkipToDemo={() => {
@@ -165,6 +171,9 @@ export default function App() {
             setIsLoading(true);
           }}
           onLovedOneSetupSuccess={(session) => {
+            setSkippedToDemo(false);
+            localStorage.removeItem("remembr_skipped_to_demo");
+            setAppState(null);
             setAuthSession(session);
             localStorage.setItem("remembr_session", JSON.stringify(session));
             localStorage.setItem("remembr_is_loved_one_device", "true");

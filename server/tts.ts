@@ -1,6 +1,7 @@
 import express from "express";
 import { Modality } from "@google/genai";
 import { getAi, getTtsModel } from "./ai";
+import { getTranslation } from "./translation";
 import dotenv from "dotenv";
 dotenv.config();
 
@@ -13,7 +14,7 @@ if (!MISTRAL_API_KEY) {
 // Model names from environment variables with defaults (current supported models)
 const MISTRAL_TTS_MODEL = process.env.MISTRAL_MODEL || "voxtral-mini-tts-2603";
 
-export const ttsCache = new Map<string, { audio: string; timestamp: number }>();
+export const ttsCache = new Map<string, { audio: string; mimeType: string; timestamp: number }>();
 export const TTS_CACHE_TTL = 60 * 60 * 1000;
 
 export async function tryMistralTTS(text: string): Promise<string | null> {
@@ -54,25 +55,20 @@ export async function handleTTSRoute(req: express.Request, res: express.Response
   const cacheKey = `${text}|${lang || "english"}`;
   const cached = ttsCache.get(cacheKey);
   if (cached && Date.now() - cached.timestamp < TTS_CACHE_TTL) {
-    res.json({ audio: cached.audio });
+    res.json({ audio: cached.audio, mimeType: cached.mimeType });
     return;
   }
 
   try {
-    let finalPrompt = `You are a warm, reassuring elder-care assistant speaking with a rich, authentic Nigerian English accent. Speak this text slowly, gently, and reassuringly: "${text}"`;
-    if (lang && lang !== "english") {
-      let targetLang = lang;
-      let extraInstructions = "";
-      if (lang === "pidgin") {
-        targetLang = "Nigerian Pidgin English (Broken English)";
-        extraInstructions = " Ensure it uses authentic Nigerian Pidgin grammar and comforting words like 'No worry, you dey safe with us', 'how body', 'make you', without sounding like Yoruba or Hausa.";
-      }
-      finalPrompt = `You are a warm, reassuring companion speaking to a Nigerian elder with memory loss. Translate this message accurately, warmly, and naturally into ${targetLang}.${extraInstructions} Speak the translated text slowly, clearly, gently, and comfortingly with an authentic, rich, local accent. Do NOT output any English translation or explanation in your speech, only speak the translated text itself. Text to translate and speak: "${text}"`;
-    }
+    // Gemini 3.8 TTS treats input text strictly as a verbatim transcript.
+    // Translate beforehand for non-English languages so no instructions are spoken aloud.
+    const textToSpeak = lang && lang !== "english"
+      ? await getTranslation(text, lang)
+      : text;
 
     const response = await getAi().models.generateContent({
       model: getTtsModel(),
-      contents: [{ parts: [{ text: finalPrompt }] }],
+      contents: [{ parts: [{ text: textToSpeak }] }],
       config: {
         responseModalities: [Modality.AUDIO],
         speechConfig: {
@@ -83,10 +79,12 @@ export async function handleTTSRoute(req: express.Request, res: express.Response
       },
     });
 
-    const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+    const inlineData = response.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+    const base64Audio = inlineData?.data;
+    const mimeType = inlineData?.mimeType || "audio/wav";
     if (base64Audio) {
-      ttsCache.set(cacheKey, { audio: base64Audio, timestamp: Date.now() });
-      res.json({ audio: base64Audio });
+      ttsCache.set(cacheKey, { audio: base64Audio, mimeType, timestamp: Date.now() });
+      res.json({ audio: base64Audio, mimeType });
     } else {
       res.status(500).json({ error: "Could not retrieve audio content from Gemini" });
     }
@@ -100,7 +98,7 @@ export async function handleTTSRoute(req: express.Request, res: express.Response
       console.warn("Gemini TTS unavailable, attempting Mistral English fallback");
       const mistralAudio = await tryMistralTTS(text);
       if (mistralAudio) {
-        res.json({ audio: mistralAudio, englishOnly: true });
+        res.json({ audio: mistralAudio, mimeType: "audio/mpeg", englishOnly: true });
         return;
       }
     }

@@ -194,7 +194,7 @@ export default function PatientHome({
       const data = await fetchTtsAudio(textToSpeak, preferredLanguage);
       
       if (data?.audio) {
-        const simulatedBase64 = `data:audio/mp3;base64,${data.audio}`;
+        const simulatedBase64 = `data:${data.mimeType || "audio/wav"};base64,${data.audio}`;
         if (onSaveVoiceJournal) {
           await onSaveVoiceJournal(simulatedBase64);
           setUploadSuccess(true);

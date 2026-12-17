@@ -5,8 +5,8 @@ import { getTranslatedState } from "../translation";
 
 export function registerStateRoutes(app: express.Application): void {
   app.get("/api/state", async (req, res) => {
-    const { state } = await getRequestState(req);
-    if (!state) {
+    const { state, userId } = await getRequestState(req);
+    if (!state || !userId) {
       return res.status(401).json({ error: "Authentication required" });
     }
     const translated = await getTranslatedState(state);

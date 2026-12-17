@@ -5,29 +5,111 @@
  * Includes client-side caching, request deduplication, and AbortController for cleanup.
  */
 
+type TtsPayload = { audio: string; mimeType?: string; englishOnly?: boolean };
+
 // Client-side TTS cache to avoid repeated API calls for the same text
-const clientTtsCache = new Map<string, { audio: string; timestamp: number }>();
+const clientTtsCache = new Map<string, { audio: string; mimeType?: string; timestamp: number }>();
 const CLIENT_TTS_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
 // In-flight requests to deduplicate concurrent requests for the same text
-const inFlightRequests = new Map<string, Promise<{ audio: string; englishOnly?: boolean }>>();
+const inFlightRequests = new Map<string, Promise<TtsPayload>>();
 
 function getCacheKey(text: string, lang?: string): string {
   return `${text}|${lang || "english"}`;
 }
 
-function getCachedAudio(text: string, lang?: string): string | null {
+function getCachedAudio(text: string, lang?: string): { audio: string; mimeType?: string } | null {
   const key = getCacheKey(text, lang);
   const cached = clientTtsCache.get(key);
   if (cached && Date.now() - cached.timestamp < CLIENT_TTS_CACHE_TTL) {
-    return cached.audio;
+    return { audio: cached.audio, mimeType: cached.mimeType };
   }
   return null;
 }
 
-function setCachedAudio(text: string, lang: string | undefined, audio: string): void {
+function setCachedAudio(text: string, lang: string | undefined, audio: string, mimeType?: string): void {
   const key = getCacheKey(text, lang);
-  clientTtsCache.set(key, { audio, timestamp: Date.now() });
+  clientTtsCache.set(key, { audio, mimeType, timestamp: Date.now() });
+}
+
+function isEncodedContainer(bytes: Uint8Array, mimeType?: string): boolean {
+  if (mimeType && !mimeType.includes("l16") && !mimeType.includes("pcm")) {
+    return true;
+  }
+  // RIFF (WAV) or ID3 / MPEG frame sync (MP3)
+  const isRiff = bytes.length >= 4 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46;
+  const isId3 = bytes.length >= 3 && bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33;
+  const isMp3Sync = bytes.length >= 2 && bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0;
+  return isRiff || isId3 || isMp3Sync;
+}
+
+async function playDecodedAudio(
+  base64Audio: string,
+  mimeType: string | undefined,
+  onPlayingStateChange?: (playing: boolean) => void,
+  controller?: AbortController
+): Promise<{ stop: () => void }> {
+  const binaryString = window.atob(base64Audio);
+  const len = binaryString.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binaryString.charCodeAt(i);
+  }
+
+  const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+  const audioCtx = new AudioContextClass();
+
+  let isClosed = false;
+  const safeClose = async () => {
+    if (isClosed) return;
+    isClosed = true;
+    try {
+      if (audioCtx.state !== "closed") {
+        await audioCtx.close();
+      }
+    } catch (e) {}
+  };
+
+  let audioBuffer: AudioBuffer;
+  if (isEncodedContainer(bytes, mimeType)) {
+    audioBuffer = await audioCtx.decodeAudioData(bytes.buffer.slice(0));
+  } else {
+    const dataView = new DataView(bytes.buffer);
+    const numSamples = Math.floor(len / 2);
+    const floatData = new Float32Array(numSamples);
+    for (let i = 0; i < numSamples; i++) {
+      floatData[i] = dataView.getInt16(i * 2, true) / 32768.0;
+    }
+    audioBuffer = audioCtx.createBuffer(1, numSamples, 24000);
+    audioBuffer.getChannelData(0).set(floatData);
+  }
+
+  if (controller?.signal.aborted) {
+    await safeClose();
+    if (onPlayingStateChange) onPlayingStateChange(false);
+    return { stop: () => {} };
+  }
+
+  const source = audioCtx.createBufferSource();
+  source.buffer = audioBuffer;
+  source.connect(audioCtx.destination);
+
+  source.onended = () => {
+    if (onPlayingStateChange) onPlayingStateChange(false);
+    safeClose();
+  };
+
+  source.start(0);
+  return {
+    stop: () => {
+      controller?.abort();
+      try {
+        source.stop();
+      } catch (e) {}
+      safeClose();
+      if (onPlayingStateChange) onPlayingStateChange(false);
+    },
+  };
 }
 
 function speakWithWebSpeech(text: string, lang: string): { stop: () => void } {
@@ -80,58 +162,7 @@ export async function playTtsText(
   if (cachedAudio) {
     try {
       if (onPlayingStateChange) onPlayingStateChange(true);
-
-      const binaryString = window.atob(cachedAudio);
-      const len = binaryString.length;
-      const bytes = new Uint8Array(len);
-      for (let i = 0; i < len; i++) {
-        bytes[i] = binaryString.charCodeAt(i);
-      }
-
-      const buffer = bytes.buffer;
-      const dataView = new DataView(buffer);
-      const numSamples = len / 2;
-      const floatData = new Float32Array(numSamples);
-      
-      for (let i = 0; i < numSamples; i++) {
-        floatData[i] = dataView.getInt16(i * 2, true) / 32768.0;
-      }
-
-      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-      const audioCtx = new AudioContextClass();
-      const audioBuffer = audioCtx.createBuffer(1, numSamples, 24000);
-      audioBuffer.getChannelData(0).set(floatData);
-
-      const source = audioCtx.createBufferSource();
-      source.buffer = audioBuffer;
-      source.connect(audioCtx.destination);
-
-      let isClosed = false;
-      const safeClose = async () => {
-        if (isClosed) return;
-        isClosed = true;
-        try {
-          if (audioCtx.state !== "closed") {
-            await audioCtx.close();
-          }
-        } catch (e) {}
-      };
-
-      source.onended = () => {
-        if (onPlayingStateChange) onPlayingStateChange(false);
-        safeClose();
-      };
-
-      source.start(0);
-      return {
-        stop: () => {
-          try {
-            source.stop();
-          } catch (e) {}
-          safeClose();
-          if (onPlayingStateChange) onPlayingStateChange(false);
-        }
-      };
+      return await playDecodedAudio(cachedAudio.audio, cachedAudio.mimeType, onPlayingStateChange);
     } catch (error) {
       console.error("Cached TTS playback failed:", error);
       if (onPlayingStateChange) onPlayingStateChange(false);
@@ -183,62 +214,9 @@ export async function playTtsText(
     const data = await fetchPromise;
 
     // Cache the result
-    setCachedAudio(text, lang, data.audio);
+    setCachedAudio(text, lang, data.audio, data.mimeType);
 
-    // Decode base64 to raw PCM 16-bit
-    const binaryString = window.atob(data.audio);
-    const len = binaryString.length;
-    const bytes = new Uint8Array(len);
-    for (let i = 0; i < len; i++) {
-      bytes[i] = binaryString.charCodeAt(i);
-    }
-
-    const buffer = bytes.buffer;
-    const dataView = new DataView(buffer);
-    const numSamples = len / 2;
-    const floatData = new Float32Array(numSamples);
-    
-    for (let i = 0; i < numSamples; i++) {
-      floatData[i] = dataView.getInt16(i * 2, true) / 32768.0;
-    }
-
-    // Initialize audio context for 24kHz playback (Gemini TTS default output)
-    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-    const audioCtx = new AudioContextClass();
-    const audioBuffer = audioCtx.createBuffer(1, numSamples, 24000);
-    audioBuffer.getChannelData(0).set(floatData);
-
-    const source = audioCtx.createBufferSource();
-    source.buffer = audioBuffer;
-    source.connect(audioCtx.destination);
-
-    let isClosed = false;
-    const safeClose = async () => {
-      if (isClosed) return;
-      isClosed = true;
-      try {
-        if (audioCtx.state !== "closed") {
-          await audioCtx.close();
-        }
-      } catch (e) {}
-    };
-
-    source.onended = () => {
-      if (onPlayingStateChange) onPlayingStateChange(false);
-      safeClose();
-    };
-
-    source.start(0);
-    return {
-      stop: () => {
-        controller.abort();
-        try {
-          source.stop();
-        } catch (e) {}
-        safeClose();
-        if (onPlayingStateChange) onPlayingStateChange(false);
-      }
-    };
+    return await playDecodedAudio(data.audio, data.mimeType, onPlayingStateChange, controller);
   } catch (error: any) {
     if (error.name === "AbortError") {
       console.log("TTS request aborted");
@@ -317,13 +295,13 @@ export function clearTtsCache(): void {
  * Fetches TTS audio data without playing it (for saving voice journals, etc.)
  * Uses client-side caching and request deduplication.
  */
-export async function fetchTtsAudio(text: string, lang?: string): Promise<{ audio: string; englishOnly?: boolean } | null> {
+export async function fetchTtsAudio(text: string, lang?: string): Promise<TtsPayload | null> {
   const cacheKey = getCacheKey(text, lang);
   
   // Check cache first
   const cached = getCachedAudio(text, lang);
   if (cached) {
-    return { audio: cached };
+    return { audio: cached.audio, mimeType: cached.mimeType };
   }
 
   // Check in-flight requests
@@ -346,7 +324,7 @@ export async function fetchTtsAudio(text: string, lang?: string): Promise<{ audi
         if (!data.audio) {
           return { audio: "", englishOnly: data.englishOnly };
         }
-        setCachedAudio(text, lang, data.audio);
+        setCachedAudio(text, lang, data.audio, data.mimeType);
         return data;
       } finally {
         inFlightRequests.delete(cacheKey);
