@@ -1,116 +1,38 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { AppState, Reminder } from "../src/types";
-import fs from "fs";
-import path from "path";
 
 // Lazy connection cache
 let supabaseClient: SupabaseClient | null = null;
-
-const DB_PATH = path.join(process.cwd(), "remembr_data.json");
-
-interface StoredUser {
-  id: string;
-  email: string;
-  password: string;
-  createdAt: string;
-  caregiverName?: string;
-  patientName?: string;
-  homeAddress?: string;
-  passcode?: string;
-}
-
-interface StoredPairing {
-  id: string;
-  ownerId: string;
-  createdAt: string;
-}
-
-interface DataStore {
-  users: Record<string, StoredUser>;
-  pairings: Record<string, StoredPairing>;
-  states: Record<string, AppState>;
-}
-
-function readDataStore(): DataStore {
-  try {
-    if (!fs.existsSync(DB_PATH)) {
-      return { users: {}, pairings: {}, states: {} };
-    }
-
-    const raw = fs.readFileSync(DB_PATH, "utf8");
-    if (!raw || !raw.trim()) {
-      return { users: {}, pairings: {}, states: {} };
-    }
-
-    const parsed = JSON.parse(raw);
-    return {
-      users: parsed.users || {},
-      pairings: parsed.pairings || {},
-      states: parsed.states || {},
-    };
-  } catch (err) {
-    console.error("Failed to read local data store, falling back to empty store:", err);
-    return { users: {}, pairings: {}, states: {} };
-  }
-}
-
-function writeDataStore(store: DataStore) {
-  try {
-    fs.writeFileSync(DB_PATH, JSON.stringify(store, null, 2), "utf8");
-  } catch (err) {
-    console.error("Failed to write local data store:", err);
-  }
-}
 
 function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-// --- Local auth functions (commented out — Supabase Auth only) ---
-//
-// export function createLocalUser(email: string, password: string, options: Partial<StoredUser> = {}): { id: string; token: string } {
-//   const store = readDataStore();
-//   const normalizedEmail = normalizeEmail(email);
-//   const existing = Object.values(store.users).find((u) => u.email.toLowerCase() === normalizedEmail);
-//   if (existing) {
-//     throw new Error("An account with that email already exists.");
-//   }
-//
-//   const id = `local-${Math.random().toString(36).slice(2, 10)}`;
-//   const user: StoredUser = {
-//     id,
-//     email: normalizedEmail,
-//     password,
-//     createdAt: new Date().toISOString(),
-//     ...options,
-//   };
-//
-//   store.users[id] = user;
-//   writeDataStore(store);
-//
-//   return {
-//     id,
-//     token: `local-token-${id}`,
-//   };
-// }
-//
-// export function verifyLocalUser(email: string, password: string): { id: string; token: string } | null {
-//   const store = readDataStore();
-//   const normalizedEmail = normalizeEmail(email);
-//   const user = Object.values(store.users).find((u) => u.email.toLowerCase() === normalizedEmail);
-//   if (!user || user.password !== password) {
-//     return null;
-//   }
-//   return { id: user.id, token: `local-token-${user.id}` };
-// }
+export function getSupabase(): SupabaseClient {
+  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
+  if (!url || !key) {
+    throw new Error("Supabase environment variables are not configured. Please set SUPABASE_URL and SUPABASE_ANON_KEY.");
+  }
 
-export async function createProfile(email: string, password: string, options: Partial<StoredUser> = {}): Promise<{ id: string; token: string }> {
+  if (supabaseClient) return supabaseClient;
+
+  try {
+    supabaseClient = createClient(url, key);
+    return supabaseClient;
+  } catch (err) {
+    console.error("Error initializing Supabase client:", err);
+    throw new Error("Failed to initialize Supabase client");
+  }
+}
+
+export async function createProfile(
+  email: string,
+  password: string,
+  options: { caregiverName?: string; patientName?: string; homeAddress?: string; passcode?: string } = {}
+): Promise<{ id: string; token: string }> {
   const normalizedEmail = normalizeEmail(email);
   const supabase = getSupabase();
-
-  if (!supabase) {
-    throw new Error("Supabase is not configured. Cannot create profile without Supabase.");
-  }
 
   const { data, error } = await supabase.auth.signUp({
     email: normalizedEmail,
@@ -131,7 +53,7 @@ export async function createProfile(email: string, password: string, options: Pa
   const userId = data.user.id;
 
   if (!data.session) {
-    throw new Error("Email confirmation required. Please check your email and confirm your account before signing in.");
+    throw new Error("Signup succeeded but no session returned. Please try signing in.");
   }
 
   const profilePayload = {
@@ -144,7 +66,7 @@ export async function createProfile(email: string, password: string, options: Pa
     created_at: new Date().toISOString(),
   };
 
-  const { error: profileError } = await supabase.from("profiles").upsert(profilePayload, { onConflict: "email" });
+  const { error: profileError } = await supabase.from("profiles").upsert(profilePayload, { onConflict: "id" });
   if (profileError) console.warn("Profile upsert failed:", profileError.message);
 
   const token = data.session.access_token;
@@ -154,11 +76,6 @@ export async function createProfile(email: string, password: string, options: Pa
 export async function verifyProfile(email: string, password: string): Promise<{ id: string; token: string } | null> {
   const normalizedEmail = normalizeEmail(email);
   const supabase = getSupabase();
-
-  if (!supabase) {
-    console.warn("Supabase is not configured. Cannot verify profile without Supabase.");
-    return null;
-  }
 
   try {
     const { data, error } = await supabase.auth.signInWithPassword({
@@ -180,111 +97,41 @@ export async function verifyProfile(email: string, password: string): Promise<{ 
       home_address: data.user.user_metadata?.home_address || null,
       passcode: data.user.user_metadata?.passcode || null,
     };
-    const { error: profileError } = await supabase.from("profiles").upsert(profilePayload, { onConflict: "email" });
+    const { error: profileError } = await supabase.from("profiles").upsert(profilePayload, { onConflict: "id" });
     if (profileError) console.warn("Profile upsert failed:", profileError.message);
 
     return { id: userId, token };
   } catch (err: any) {
     console.warn("Supabase auth signin failed:", err?.message || err);
-    return null;
+    throw err;
   }
 }
 
-// --- Local pairing functions (commented out — Supabase Auth only) ---
-//
-// export function createPairing(ownerId: string): string {
-//   const store = readDataStore();
-//   const code = Math.random().toString(36).slice(2, 8).toUpperCase();
-//   store.pairings[code] = {
-//     id: code,
-//     ownerId,
-//     createdAt: new Date().toISOString(),
-//   };
-//   writeDataStore(store);
-//   return code;
-// }
-//
-// // Returns all locally-stored user IDs (used by device pairing lookup when Supabase isn't configured)
-// export function getAllLocalUserIds(): string[] {
-//   return Object.keys(readDataStore().users);
-// }
-//
-// export function resolvePairingOwner(code: string): string | null {
-//   const store = readDataStore();
-//   return store.pairings[code]?.ownerId || null;
-// }
+export async function sendPasswordResetEmail(email: string): Promise<void> {
+  const normalizedEmail = normalizeEmail(email);
+  const supabase = getSupabase();
 
-export function getSupabase(): SupabaseClient | null {
-  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_KEY;
-  if (!url || !key) {
-    if (!url || !key) {
-      console.warn("Supabase environment variables are incomplete. Using local JSON fallback.");
-    }
-    return null;
-  }
+  const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
+    redirectTo: `${process.env.VITE_APP_URL || "http://localhost:5173"}/reset-password`,
+  });
 
-  if (supabaseClient) return supabaseClient;
-
-  try {
-    supabaseClient = createClient(url, key);
-    return supabaseClient;
-  } catch (err) {
-    console.error("Error initializing Supabase client:", err);
-    return null;
-  }
+  if (error) throw error;
 }
 
-// Default state template for new onboarded patients
+export async function updatePassword(newPassword: string): Promise<void> {
+  const supabase = getSupabase();
+
+  const { error } = await supabase.auth.updateUser({ password: newPassword });
+  if (error) throw error;
+}
+
+// Default state template for new onboarded patients (empty - no demo data)
 export function getDefaultOnboardedState(patientName: string, homeAddress: string = "Lagos, Nigeria"): AppState {
   return {
-    patientName: patientName || "Mama Ngozi",
-    reminders: [
-      {
-        id: "rem-1",
-        title: "Take your morning tablets",
-        time: "08:00 AM",
-        icon: "pill",
-        acknowledged: false,
-        acknowledgedAt: null,
-        frequency: "daily",
-      },
-      {
-        id: "rem-2",
-        title: "Drink a glass of water",
-        time: "11:30 AM",
-        icon: "water",
-        acknowledged: false,
-        acknowledgedAt: null,
-        frequency: "daily",
-      },
-      {
-        id: "rem-3",
-        title: "Chidi is visiting",
-        time: "04:00 PM",
-        icon: "person",
-        acknowledged: false,
-        acknowledgedAt: null,
-        frequency: "weekly",
-      }
-    ],
-    contacts: [
-      {
-        id: "con-1",
-        name: "Chidi",
-        relationship: "Your Son",
-        bgColor: "bg-amber-100 text-amber-800 border-amber-200",
-        voiceIntro: "This is your son, Chidi. He visits you every weekend and loves your jollof rice.",
-      },
-      {
-        id: "con-2",
-        name: "Amaka",
-        relationship: "Your Daughter",
-        bgColor: "bg-teal-100 text-teal-800 border-teal-200",
-        voiceIntro: "This is your daughter, Amaka. She lives in Lekki and calls you every evening.",
-      }
-    ],
-    homeAddress: homeAddress || "No. 12, Jane-Obioha Street, off Adeniran Ogunsanya, Surulere, Lagos, Nigeria",
+    patientName: patientName || "Loved One",
+    reminders: [],
+    contacts: [],
+    homeAddress: homeAddress || "Lagos, Nigeria",
     homeCoordinates: { lat: 6.4952, lng: 3.3512 },
     activeNudge: null,
     preferredLanguage: "english",
@@ -292,7 +139,7 @@ export function getDefaultOnboardedState(patientName: string, homeAddress: strin
     sosLogs: [],
     voiceJournals: [],
     patientPhotoBase64: null,
-    identityAnchorMsg: `You are ${patientName || "Mama Ngozi"}. You are safe. Your son Chidi is on his way.`,
+    identityAnchorMsg: `You are ${patientName || "Loved One"}. You are safe. Your caregiver will be here soon.`,
     identityAnchorVoiceBase64: null,
     rideRequests: [],
   };
@@ -308,7 +155,6 @@ export function migrateReminders(reminders: Reminder[]): Reminder[] {
 // Load AppState for a specific user ID from Supabase.
 export async function loadUserState(userId: string): Promise<AppState | null> {
   const supabase = getSupabase();
-  if (!supabase) return null;
 
   try {
     const { data, error } = await supabase
@@ -343,7 +189,6 @@ export async function loadUserState(userId: string): Promise<AppState | null> {
 // Save AppState for a specific user ID using Supabase.
 export async function saveUserState(userId: string, state: AppState): Promise<boolean> {
   const supabase = getSupabase();
-  if (!supabase) return false;
 
   try {
     const { error } = await supabase
@@ -378,7 +223,6 @@ export async function verifyUserToken(token: string): Promise<string | null> {
   }
 
   const supabase = getSupabase();
-  if (!supabase) return null;
 
   try {
     const { data, error } = await supabase.auth.getUser(token);
@@ -391,4 +235,21 @@ export async function verifyUserToken(token: string): Promise<string | null> {
     console.error("Error verifying Supabase token:", err);
     return null;
   }
+}
+
+export async function getProfile(userId: string) {
+  const supabase = getSupabase();
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("caregiver_name, patient_name, home_address, passcode")
+    .eq("id", userId)
+    .single();
+
+  if (error) {
+    console.warn("Profile fetch failed:", error.message);
+    return null;
+  }
+
+  return data;
 }

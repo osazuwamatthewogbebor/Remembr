@@ -112,12 +112,26 @@ export default function IdentitySettings({
               <p className="text-[10px] text-stone-400 leading-normal mt-0.5">
                 A clear face picture helps keep your loved one oriented and triggers visual recognition on the main "Who Am I" dashboard.
               </p>
+              <p className="text-[10px] text-stone-400 leading-normal mt-1">
+                Supported: JPEG, PNG, WebP, GIF (under 1MB). No videos.
+              </p>
               <input
                 type="file"
                 ref={patientPhotoInputRef}
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   if (file) {
+                    // Check file type - only allow images (no videos)
+                    const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+                    if (!allowedTypes.includes(file.type)) {
+                      alert("Invalid file type. Please upload a JPEG, PNG, WebP, or GIF image. Videos are not allowed.");
+                      return;
+                    }
+                    // Check file size (max 1MB)
+                    if (file.size > 1 * 1024 * 1024) {
+                      alert("Image is too large. Please select a photo under 1MB.");
+                      return;
+                    }
                     const reader = new FileReader();
                     reader.onloadend = () => {
                       setEditPatientPhoto(reader.result as string);
@@ -125,7 +139,7 @@ export default function IdentitySettings({
                     reader.readAsDataURL(file);
                   }
                 }}
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp,image/gif"
                 className="hidden"
               />
             </div>

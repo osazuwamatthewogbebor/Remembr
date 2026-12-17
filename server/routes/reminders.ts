@@ -4,8 +4,53 @@ import { getRequestState, saveRequestState, parseTimeToMinutes } from "../state"
 import { getTranslatedState } from "../translation";
 
 export function registerReminderRoutes(app: express.Application): void {
+  app.put("/api/reminders/:id", async (req, res) => {
+    const { state, userId } = await getRequestState(req);
+    if (!state || !userId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
+    const { id } = req.params;
+    const { title, time, icon, frequency } = req.body;
+
+    const reminder = (state.reminders as Reminder[]).find(r => r.id === id);
+    if (!reminder) {
+      return res.status(404).json({ error: "Reminder not found" });
+    }
+
+    if (title) reminder.title = title;
+    if (time) reminder.time = time;
+    if (icon) reminder.icon = icon;
+    if (frequency && ["once","daily","weekly","mon","tue","wed","thu","fri","sat","sun"].includes(frequency)) {
+      reminder.frequency = frequency;
+    }
+
+    await saveRequestState(req, state, userId);
+    const translated = await getTranslatedState(state);
+    res.json({ success: true, state: translated });
+  });
+
+  app.delete("/api/reminders/:id", async (req, res) => {
+    const { state, userId } = await getRequestState(req);
+    if (!state || !userId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
+    const { id } = req.params;
+
+    state.reminders = state.reminders.filter(r => r.id !== id);
+    if (state.activeNudge && state.activeNudge.id === id) {
+      state.activeNudge = null;
+    }
+
+    await saveRequestState(req, state, userId);
+    const translated = await getTranslatedState(state);
+    res.json({ success: true, state: translated });
+  });
+
   app.post("/api/reminders", async (req, res) => {
     const { state, userId } = await getRequestState(req);
+    if (!state || !userId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
     const { title, time, icon, frequency } = req.body;
     if (!title || !time || !icon) {
       return res.status(400).json({ error: "Missing required fields: title, time, icon" });
@@ -45,6 +90,9 @@ export function registerReminderRoutes(app: express.Application): void {
 
   app.post("/api/reminders/:id/acknowledge", async (req, res) => {
     const { state, userId } = await getRequestState(req);
+    if (!state || !userId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
     const { id } = req.params;
     const { acknowledgedAt } = req.body;
 
@@ -75,6 +123,9 @@ export function registerReminderRoutes(app: express.Application): void {
 
   app.post("/api/reminders/:id/voice", async (req, res) => {
     const { state, userId } = await getRequestState(req);
+    if (!state || !userId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
     const { id } = req.params;
     const { voiceBase64 } = req.body;
 

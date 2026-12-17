@@ -5,6 +5,9 @@ import { getTranslatedState } from "../translation";
 export function registerVoiceJournalRoutes(app: express.Application): void {
   app.post("/api/voice-journals", async (req, res) => {
     const { state, userId } = await getRequestState(req);
+    if (!state || !userId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
     const { audioBase64 } = req.body;
     if (!audioBase64) {
       return res.status(400).json({ error: "audioBase64 is required" });

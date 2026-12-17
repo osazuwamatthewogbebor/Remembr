@@ -6,6 +6,9 @@ import { getTranslatedState } from "../translation";
 export function registerNudgeRoutes(app: express.Application): void {
   app.post("/api/nudge", async (req, res) => {
     const { state, userId } = await getRequestState(req);
+    if (!state || !userId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
     const { title, icon, frequency } = req.body;
     
     if (!title) {
@@ -34,6 +37,9 @@ export function registerNudgeRoutes(app: express.Application): void {
 
   app.post("/api/nudge/clear", async (req, res) => {
     const { state, userId } = await getRequestState(req);
+    if (!state || !userId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
     state.activeNudge = null;
     await saveRequestState(req, state, userId);
     const translated = await getTranslatedState(state);

@@ -1,8 +1,11 @@
 import express from "express";
 import { getAi } from "../ai";
+import { searchRag } from "../rag/retrieve";
 
 let cachedWisdom = "";
 let lastWisdomFetchTime = 0;
+
+const GEMINI_AI_MODEL = process.env.GEMINI_AI_MODEL || "gemini-2.5-flash";
 
 export function registerWisdomRoute(app: express.Application): void {
   app.get("/api/caregiver/wisdom", async (req, res) => {
@@ -12,9 +15,29 @@ export function registerWisdomRoute(app: express.Application): void {
     }
 
     try {
-      const prompt = "Generate a short, extremely comforting, inspiring, and practical daily encouraging tip for an elder-caregiver managing a patient with memory loss (amnesia) in Nigeria. The tone should be warm, respectful, deeply empathetic, and supportive. Focus on self-care, patience, and honoring the relationship. Keep the response brief (max 2-3 sentences). Do not include any formatting, titles, quotes, or markdown. Return only the plain comforting tip.";
+      // Search RAG for relevant caregiver tips
+      const ragResult = await searchRag(
+        "daily encouraging tip for elder caregiver managing memory loss amnesia Nigeria self-care patience",
+        { topK: 3, threshold: 0.6 }
+      );
+      
+      const context = ragResult.chunks.map(c => c.content).join("\n\n");
+      
+      const prompt = `You are a warm, deeply empathetic Nigerian elder-care companion. Generate a short, comforting, and practical daily encouraging tip for a caregiver managing a patient with memory loss (amnesia) in Nigeria.
+
+Context from caregiver guide:
+${context}
+
+Requirements:
+- Tone: Warm, respectful, deeply empathetic, supportive, culturally Nigerian
+- Focus: Self-care, patience, honoring the relationship, practical guidance
+- Length: Max 2-3 sentences
+- No formatting, titles, quotes, or markdown
+- Return only the plain comforting tip
+- Include Nigerian cultural context (Pidgin, local references) where natural`;
+
       const response = await getAi().models.generateContent({
-        model: "gemini-3.5-flash",
+        model: GEMINI_AI_MODEL,
         contents: [{ parts: [{ text: prompt }] }],
       });
       

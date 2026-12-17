@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Pill, Droplet, User, Utensils, Phone, Clock, Bell, ChevronRight, CheckCircle2, ShieldAlert, Volume2, Mic, Square, Loader2, Check } from "lucide-react";
 import { Reminder } from "../types";
 import { Language, translations, getGreeting } from "../utils/translations";
-import { playEmergencyAlertSound } from "../utils/audio";
+import { playEmergencyAlertSound, fetchTtsAudio } from "../utils/audio";
 import { getApiUrl } from "../utils/api";
 
 interface PatientHomeProps {
@@ -191,30 +191,21 @@ export default function PatientHome({
       };
       
       const textToSpeak = texts[preferredLanguage] || texts.english;
-      const response = await fetch(getApiUrl("/api/tts"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: textToSpeak, lang: preferredLanguage }),
-      });
+      const data = await fetchTtsAudio(textToSpeak, preferredLanguage);
       
-      if (response.ok) {
-        const data = await response.json();
-        if (data.audio) {
-          const simulatedBase64 = `data:audio/mp3;base64,${data.audio}`;
-          if (onSaveVoiceJournal) {
-            await onSaveVoiceJournal(simulatedBase64);
-            setUploadSuccess(true);
-            setTimeout(() => setUploadSuccess(false), 3000);
-          }
-        } else if (data.englishOnly) {
-          console.warn("TTS English-only fallback: no audio to save for voice journal");
+      if (data?.audio) {
+        const simulatedBase64 = `data:audio/mp3;base64,${data.audio}`;
+        if (onSaveVoiceJournal) {
+          await onSaveVoiceJournal(simulatedBase64);
           setUploadSuccess(true);
           setTimeout(() => setUploadSuccess(false), 3000);
-        } else {
-          throw new Error("No audio returned from server tts API");
         }
+      } else if (data?.englishOnly) {
+        console.warn("TTS English-only fallback: no audio to save for voice journal");
+        setUploadSuccess(true);
+        setTimeout(() => setUploadSuccess(false), 3000);
       } else {
-        throw new Error("TTS failed");
+        throw new Error("No audio returned from server tts API");
       }
     } catch (err) {
       console.error("Demo voice journal simulation failed:", err);

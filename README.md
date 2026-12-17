@@ -136,10 +136,6 @@ SUPABASE_ANON_KEY=your-anon-key
 GEMINI_API_KEY=your-gemini-key
 MISTRAL_API_KEY=your-mistral-key
 
-# Frontend (Vite)
-VITE_SUPABASE_URL=https://your-project.supabase.co
-VITE_SUPABASE_ANON_KEY=your-anon-key
-VITE_API_URL=https://your-backend-domain.com
 ```
 
 ### Production Build

@@ -7,6 +7,9 @@ import { getDefaultState, saveState } from "../state";
 export function registerStateRoutes(app: express.Application): void {
   app.get("/api/state", async (req, res) => {
     const { state } = await getRequestState(req);
+    if (!state) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
     const translated = await getTranslatedState(state);
     res.json(translated);
   });
@@ -32,18 +35,20 @@ export function registerStateRoutes(app: express.Application): void {
 
   app.post("/api/state/reset", async (req, res) => {
     const { state, userId } = await getRequestState(req);
-    const defaultState = getDefaultState();
-    if (userId) {
-      await saveUserState(userId, defaultState);
-    } else {
-      saveState(defaultState);
+    if (!state || !userId) {
+      return res.status(401).json({ error: "Authentication required" });
     }
+    const defaultState = getDefaultState();
+    await saveUserState(userId, defaultState);
     const translated = await getTranslatedState(defaultState);
     res.json(translated);
   });
 
   app.post("/api/state/settings", async (req, res) => {
     const { state, userId } = await getRequestState(req);
+    if (!state || !userId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
     const { homeAddress, patientName, identityAnchorMsg, patientPhotoBase64, identityAnchorVoiceBase64 } = req.body;
 
     if (homeAddress !== undefined) state.homeAddress = homeAddress;
@@ -59,6 +64,9 @@ export function registerStateRoutes(app: express.Application): void {
 
   app.post("/api/state/language", async (req, res) => {
     const { state, userId } = await getRequestState(req);
+    if (!state || !userId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
     const { language } = req.body;
     if (!language) {
       return res.status(400).json({ error: "Language is required" });
@@ -70,6 +78,9 @@ export function registerStateRoutes(app: express.Application): void {
 
   app.post("/api/state/identity", async (req, res) => {
     const { state, userId } = await getRequestState(req);
+    if (!state || !userId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
     const { identityAnchorMsg, patientPhotoBase64, identityAnchorVoiceBase64 } = req.body;
 
     if (identityAnchorMsg !== undefined) {
@@ -88,6 +99,9 @@ export function registerStateRoutes(app: express.Application): void {
 
   app.post("/api/state/alert", async (req, res) => {
     const { state, userId } = await getRequestState(req);
+    if (!state || !userId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
     const { message, location } = req.body;
     const timestamp = new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) + " (Today)";
     
@@ -110,6 +124,9 @@ export function registerStateRoutes(app: express.Application): void {
 
   app.post("/api/state/alert/clear", async (req, res) => {
     const { state, userId } = await getRequestState(req);
+    if (!state || !userId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
     
     if (state.activeAlert) {
       const resolvedTime = new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
@@ -137,6 +154,9 @@ export function registerStateRoutes(app: express.Application): void {
 
   app.post("/api/state/ride-request", async (req, res) => {
     const { state, userId } = await getRequestState(req);
+    if (!state || !userId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
     const { provider, destination } = req.body;
 
     if (!provider || !destination) {
@@ -162,6 +182,9 @@ export function registerStateRoutes(app: express.Application): void {
 
   app.post("/api/state/ride-request/approve", async (req, res) => {
     const { state, userId } = await getRequestState(req);
+    if (!state || !userId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
     const { id, approve, message } = req.body;
 
     if (!id) {

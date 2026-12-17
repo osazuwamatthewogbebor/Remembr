@@ -9,6 +9,8 @@ import SafetyStep from "./auth/SafetyStep";
 import AccessModeStep from "./auth/AccessModeStep";
 import AuthFormStep from "./auth/AuthFormStep";
 import DeviceSetupStep from "./auth/DeviceSetupStep";
+import ForgotPasswordStep from "./auth/ForgotPasswordStep";
+import ResetPasswordStep from "./auth/ResetPasswordStep";
 
 function makeLocalId(seed: string) {
   return `local-${seed.replace(/[^a-z0-9]/gi, "").slice(0, 8).toLowerCase() || "user"}`;
@@ -51,6 +53,10 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
     homeAddress: "",
   });
 
+  const [resetToken, setResetToken] = useState<string | null>(null);
+  const [resetPassword, setResetPassword] = useState("");
+  const [resetConfirmPassword, setResetConfirmPassword] = useState("");
+
   const isDemo = checkIsDemoMode();
 
   useEffect(() => {
@@ -61,6 +67,17 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
       return () => window.clearTimeout(focusTimer);
     }
   }, [step]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("token");
+    const type = params.get("type");
+    if (token && type === "recovery") {
+      setResetToken(token);
+      setStep(7);
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }, []);
 
   const handleFormStateChange = (field: keyof AuthFormState, value: string) => {
     setFormState((prev) => ({ ...prev, [field]: value }));
@@ -130,6 +147,12 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
       return;
     }
 
+    if (formState.password.length < 6) {
+      setError("Password must be at least 6 characters.");
+      setIsLoading(false);
+      return;
+    }
+
     if (isSignUp && (!formState.caregiverName || !formState.patientName)) {
       setError("Please provide your name and your loved one's name.");
       setIsLoading(false);
@@ -176,7 +199,7 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
       };
 
       localStorage.setItem("remembr_session", JSON.stringify(session));
-      localStorage.setItem("remembr_passcode", isSignUp ? normalizedPasscode : (localStorage.getItem("remembr_passcode") || ""));
+      localStorage.setItem("remembr_passcode", data.passcode || (isSignUp ? normalizedPasscode : (localStorage.getItem("remembr_passcode") || "")));
       const pairingCode = (data.pairingCode || session.user.id.slice(-6).toUpperCase()).toUpperCase();
       localStorage.setItem("remembr_pairing_code", pairingCode);
       localStorage.setItem("remembr_pairing_owner", session.user.id);
@@ -197,15 +220,15 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
             }),
           });
 
-      if (!response.ok) {
-        let errData: any = {};
-        try {
-          errData = await onboardResponse.json();
-        } catch (e) {
-          console.error("Onboard response JSON parse failed:", e);
-        }
-        console.warn("Onboarding state creation failed:", errData.error || "Failed to initialize profile.");
-      }
+          if (!onboardResponse.ok) {
+            let errData: any = {};
+            try {
+              errData = await onboardResponse.json();
+            } catch (e) {
+              console.error("Onboard response JSON parse failed:", e);
+            }
+            console.warn("Onboarding state creation failed:", errData.error || "Failed to initialize profile.");
+          }
         } catch (err: any) {
           console.warn("Onboarding state creation failed:", err);
         }
@@ -223,6 +246,98 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
     }
   };
 
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccessMsg(null);
+    setIsLoading(true);
+
+    if (!formState.email) {
+      setError("Please enter your email address.");
+      setIsLoading(false);
+      return;
+    }
+
+    try {
+      const response = await fetch(getApiUrl("/api/auth/forgot-password"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: formState.email }),
+      });
+
+      let data: any = {};
+      try {
+        data = await response.json();
+      } catch (e) {
+        console.error("Forgot password response JSON parse failed:", e);
+        throw new Error("Server returned an invalid response. Please try again.");
+      }
+
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to send reset email.");
+      }
+
+      setSuccessMsg("Reset link sent! Check your email.");
+    } catch (err: any) {
+      console.error("Forgot password error:", err);
+      setError(err.message || "Failed to send reset email.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccessMsg(null);
+    setIsLoading(true);
+
+    if (!resetToken) {
+      setError("Invalid or expired reset link.");
+      setIsLoading(false);
+      return;
+    }
+
+    if (resetPassword.length < 6) {
+      setError("Password must be at least 6 characters.");
+      setIsLoading(false);
+      return;
+    }
+
+    if (resetPassword !== resetConfirmPassword) {
+      setError("Passwords do not match.");
+      setIsLoading(false);
+      return;
+    }
+
+    try {
+      const response = await fetch(getApiUrl("/api/auth/reset-password"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: resetPassword, token: resetToken }),
+      });
+
+      let data: any = {};
+      try {
+        data = await response.json();
+      } catch (e) {
+        console.error("Reset password response JSON parse failed:", e);
+        throw new Error("Server returned an invalid response. Please try again.");
+      }
+
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to update password.");
+      }
+
+      setSuccessMsg(data.message || "Password updated successfully. You can now sign in.");
+    } catch (err: any) {
+      console.error("Reset password error:", err);
+      setError(err.message || "Failed to update password.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const nextStep = () => setStep((prev) => prev + 1);
   const prevStep = () => setStep((prev) => Math.max(0, prev - 1));
 
@@ -233,6 +348,9 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
     setSuccessMsg(null);
     setSetupError(null);
     setSetupCode("");
+    setResetToken(null);
+    setResetPassword("");
+    setResetConfirmPassword("");
     setFormState({
       email: "",
       password: "",
@@ -273,11 +391,12 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
             successMsg={successMsg}
             onAuth={handleAuth}
             onToggleMode={() => setIsSignUp((prev) => !prev)}
-            onBack={() => { setStep(4); setError(null); }}
+            onBack={() => { setStep(4); setError(null); setSuccessMsg(null); }}
             onExit={handleExitOnboarding}
             formState={formState}
             onFormStateChange={handleFormStateChange}
             isDemo={isDemo}
+            onForgotPassword={() => { setStep(7); setError(null); setSuccessMsg(null); }}
           />
         );
       case 6:
@@ -292,6 +411,35 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
             onBack={() => { setStep(4); setSetupError(null); }}
             onExit={handleExitOnboarding}
             inputRef={setupInputRef}
+          />
+        );
+      case 7:
+        if (resetToken) {
+          return (
+            <ResetPasswordStep
+              onSubmit={handleResetPassword}
+              onExit={handleExitOnboarding}
+              isLoading={isLoading}
+              error={error}
+              successMsg={successMsg}
+              token={resetToken}
+              password={resetPassword}
+              onPasswordChange={setResetPassword}
+              confirmPassword={resetConfirmPassword}
+              onConfirmPasswordChange={setResetConfirmPassword}
+            />
+          );
+        }
+        return (
+          <ForgotPasswordStep
+            onSubmit={handleForgotPassword}
+            onBack={() => { setStep(5); setError(null); setSuccessMsg(null); }}
+            onExit={handleExitOnboarding}
+            isLoading={isLoading}
+            error={error}
+            successMsg={successMsg}
+            email={formState.email}
+            onEmailChange={(value) => handleFormStateChange("email", value)}
           />
         );
       default:

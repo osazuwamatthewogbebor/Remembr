@@ -7,6 +7,17 @@ export function useDemoMode() {
   });
 
   useEffect(() => {
+    const handleCustomAuthChange = (e: CustomEvent) => {
+      if (e.detail?.key === "remembr_skipped_to_demo") {
+        setSkippedToDemo(e.detail.value === "true");
+      }
+    };
+
+    window.addEventListener("remembr-auth-change", handleCustomAuthChange as EventListener);
+    return () => window.removeEventListener("remembr-auth-change", handleCustomAuthChange as EventListener);
+  }, []);
+
+  useEffect(() => {
     if (skippedToDemo) {
       localStorage.setItem("remembr_skipped_to_demo", "true");
     } else {
@@ -34,7 +45,7 @@ export function useDemoMode() {
     sosLogs: [],
     voiceJournals: [],
     patientPhotoBase64: null,
-    identityAnchorMsg: "You are Mama Ngozi. You are safe. Your son Chidi is on his way.",
+    identityAnchorMsg: "You are Mama Ngozi. You are safe. Your son Chidi is on the way.",
     identityAnchorVoiceBase64: null,
     rideRequests: [],
   }), []);

@@ -1,16 +1,18 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Mic, Square, Play, Pause, Check, Trash2, Volume2, AlertCircle } from "lucide-react";
+import { Mic, Square, Play, Pause, Check, Trash2, Volume2, AlertCircle, Clock } from "lucide-react";
 
 interface CaregiverVoiceRecorderProps {
   existingVoice?: string;
   onSave: (base64Data: string | null) => void;
   label?: string;
+  maxDurationSeconds?: number; // Max recording duration (default 60s)
 }
 
 export default function CaregiverVoiceRecorder({
   existingVoice,
   onSave,
   label = "Recorded Voice",
+  maxDurationSeconds = 60,
 }: CaregiverVoiceRecorderProps) {
   const [isRecording, setIsRecording] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -88,6 +90,15 @@ export default function CaregiverVoiceRecorder({
       mediaRecorder.start();
       setIsRecording(true);
       startRecordingTimer();
+
+      // Auto-stop after max duration
+      setTimeout(() => {
+        if (mediaRecorderRef.current && isRecording) {
+          mediaRecorderRef.current.stop();
+          setIsRecording(false);
+          stopRecordingTimer();
+        }
+      }, maxDurationSeconds * 1000);
     } catch (err: any) {
       console.error("Microphone access failed", err);
       setPermissionError("Could not access microphone. Please ensure permissions are granted.");
@@ -151,6 +162,12 @@ export default function CaregiverVoiceRecorder({
 
   const saveRecording = () => {
     stopPreviewAudio();
+    // If there's an existing voice (different from the one we just recorded), confirm replacement
+    if (existingVoice && recordedBase64 && recordedBase64 !== existingVoice) {
+      if (!confirm("Replace existing voice note with this new recording?")) {
+        return;
+      }
+    }
     onSave(recordedBase64);
   };
 
@@ -189,6 +206,10 @@ export default function CaregiverVoiceRecorder({
             <div className="w-2.5 h-2.5 rounded-full bg-rose-500 absolute" />
             <span className="text-xs font-bold font-mono text-rose-600">
               Recording {formatTime(recordingSeconds)}
+            </span>
+            <span className="text-[10px] text-rose-500 font-bold flex items-center gap-1">
+              <Clock size={10} />
+              {formatTime(maxDurationSeconds - recordingSeconds)} left
             </span>
           </div>
           <button

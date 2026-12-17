@@ -45,6 +45,8 @@ export async function getTranslation(text: string, targetLanguage: string): Prom
 }
 
 export async function getTranslatedState(state: any): Promise<any> {
+  if (!state) return null;
+  
   const lang = state.preferredLanguage || "english";
   if (lang === "english") return filterRemindersByFrequency(state);
 

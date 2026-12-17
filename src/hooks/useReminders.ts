@@ -18,6 +18,50 @@ export function useReminders(
   const appStateRef = useRef(appState);
   appStateRef.current = appState;
 
+  const handleUpdateReminder = useCallback(async (id: string, updates: { title?: string; time?: string; icon?: string; frequency?: string }) => {
+    setIsMutating(true);
+    try {
+      const response = await fetchWithAuth(`/api/reminders/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updates),
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setAppState(data.state);
+      } else {
+        const errData = await response.json();
+        throw new Error(errData.error || "Failed to update reminder");
+      }
+    } catch (err: any) {
+      console.error("Failed to update reminder:", err);
+      throw err;
+    } finally {
+      setIsMutating(false);
+    }
+  }, [fetchWithAuth, setAppState, setIsMutating]);
+
+  const handleDeleteReminder = useCallback(async (id: string) => {
+    setIsMutating(true);
+    try {
+      const response = await fetchWithAuth(`/api/reminders/${id}`, {
+        method: "DELETE",
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setAppState(data.state);
+      } else {
+        const errData = await response.json();
+        throw new Error(errData.error || "Failed to delete reminder");
+      }
+    } catch (err: any) {
+      console.error("Failed to delete reminder:", err);
+      throw err;
+    } finally {
+      setIsMutating(false);
+    }
+  }, [fetchWithAuth, setAppState, setIsMutating]);
+
   const handleAcknowledge = useCallback(async (id: string) => {
     setIsMutating(true);
     try {
@@ -253,6 +297,8 @@ export function useReminders(
   return {
     handleAcknowledge,
     handleAddReminder,
+    handleUpdateReminder,
+    handleDeleteReminder,
     handleClearAlert,
     handleTriggerHelp,
     handleSendNudge,

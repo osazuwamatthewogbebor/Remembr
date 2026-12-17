@@ -31,6 +31,7 @@ interface AuthFormStepProps {
   };
   onFormStateChange: (field: string, value: string) => void;
   isDemo: boolean;
+  onForgotPassword: () => void;
 }
 
 export default function AuthFormStep({
@@ -45,6 +46,7 @@ export default function AuthFormStep({
   formState,
   onFormStateChange,
   isDemo,
+  onForgotPassword,
 }: AuthFormStepProps) {
   const { email, password, passcode, caregiverName, patientName, homeAddress } = formState;
   const [showPassword, setShowPassword] = React.useState(false);
@@ -189,6 +191,15 @@ export default function AuthFormStep({
                   {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
                 </button>
               </div>
+              {!isSignUp && (
+                <button
+                  type="button"
+                  onClick={onForgotPassword}
+                  className="text-right text-[10px] text-amber-600 hover:text-amber-700 font-medium underline"
+                >
+                  Forgot password?
+                </button>
+              )}
             </div>
 
             {error && (
@@ -227,8 +238,7 @@ export default function AuthFormStep({
         <p className="text-[9px] text-stone-400 leading-relaxed max-w-60 mx-auto">
           {isDemo
             ? "⚡ Sandbox mode is active. Fill in sample details to log in instantly."
-            : "☁️ Live storage synchronizes all schedules instantly across loved ones and caregivers."
-          }
+            : "☁️ Live storage synchronizes all schedules instantly across loved ones and caregivers."}
         </p>
       </div>
     </div>

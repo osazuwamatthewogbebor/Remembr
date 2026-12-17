@@ -13,7 +13,8 @@ export interface UseAppStateReturn {
 
 export function useAppState(
   fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>,
-  getFallbackState: (() => AppState) | null
+  getFallbackState: (() => AppState) | null,
+  hasAuthSession: boolean
 ): UseAppStateReturn {
   const [appState, setAppState] = useState<AppState | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -23,6 +24,8 @@ export function useAppState(
   isMutatingRef.current = isMutating;
   const getFallbackStateRef = useRef(getFallbackState);
   getFallbackStateRef.current = getFallbackState;
+  const hasAuthSessionRef = useRef(hasAuthSession);
+  hasAuthSessionRef.current = hasAuthSession;
 
   useEffect(() => {
     isMounted.current = true;
@@ -40,14 +43,16 @@ export function useAppState(
         if (isMounted.current && !isMutatingRef.current) {
           setAppState(data);
         }
-      } else if (getFallbackStateRef.current) {
-        if (isMounted.current && !isMutatingRef.current) {
+      } else {
+        console.log("[useAppState] API response not ok:", response.status);
+        if (getFallbackStateRef.current && !hasAuthSessionRef.current && isMounted.current && !isMutatingRef.current) {
+          console.log("[useAppState] Using demo fallback (no auth session)");
           setAppState(getFallbackStateRef.current());
         }
       }
     } catch (err) {
       console.error("[useAppState] fetchState error:", err);
-      if (getFallbackStateRef.current && isMounted.current && !isMutatingRef.current) {
+      if (getFallbackStateRef.current && !hasAuthSessionRef.current && isMounted.current && !isMutatingRef.current) {
         setAppState(getFallbackStateRef.current());
       }
     } finally {

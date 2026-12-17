@@ -43,6 +43,8 @@ interface CaregiverDashboardProps {
   onApproveRide?: (id: string, message: string) => Promise<void>;
   onRejectRide?: (id: string) => Promise<void>;
   onAddReminder: (title: string, time: string, icon: ReminderIcon, frequency: ReminderFrequency) => Promise<void>;
+  onUpdateReminder: (id: string, updates: { title?: string; time?: string; icon?: string; frequency?: string }) => Promise<void>;
+  onDeleteReminder: (id: string) => Promise<void>;
   onSendNudge: (title: string, icon: ReminderIcon) => Promise<void>;
   onResetState: () => Promise<void>;
   passcode: string;
@@ -51,6 +53,7 @@ interface CaregiverDashboardProps {
   onUpdateReminderVoice: (id: string, voiceBase64: string | null) => Promise<void>;
   onUpdateContactVoice: (id: string, voiceBase64: string | null) => Promise<void>;
   onAddContact: (name: string, relationship: string, voiceIntro: string, avatarBase64: string | null) => Promise<void>;
+  onUpdateContact: (id: string, updates: { name?: string; relationship?: string; voiceIntro?: string; avatarBase64?: string | null; bgColor?: string }) => Promise<void>;
   onDeleteContact: (id: string) => Promise<void>;
   onLanguageChange: (lang: Language) => void;
   onClearAlert: () => Promise<void>;
@@ -161,6 +164,8 @@ export default function CaregiverDashboard({
   onApproveRide,
   onRejectRide,
   onAddReminder,
+  onUpdateReminder,
+  onDeleteReminder,
   onSendNudge,
   onResetState,
   passcode,
@@ -169,6 +174,7 @@ export default function CaregiverDashboard({
   onUpdateReminderVoice,
   onUpdateContactVoice,
   onAddContact,
+  onUpdateContact,
   onDeleteContact,
   onLanguageChange,
   onClearAlert,
@@ -320,6 +326,8 @@ export default function CaregiverDashboard({
             <ReminderManager
               reminders={reminders}
               onAddReminder={onAddReminder}
+              onUpdateReminder={onUpdateReminder}
+              onDeleteReminder={onDeleteReminder}
               onSendNudge={onSendNudge}
               onUpdateReminderVoice={onUpdateReminderVoice}
               patientName={patientName}
@@ -337,6 +345,7 @@ export default function CaregiverDashboard({
           <ContactManager
             contacts={contacts}
             onAddContact={onAddContact}
+            onUpdateContact={onUpdateContact}
             onDeleteContact={onDeleteContact}
             onUpdateContactVoice={onUpdateContactVoice}
           />
@@ -692,7 +701,7 @@ export default function CaregiverDashboard({
             <div className="bg-white rounded-2xl p-5 border border-rose-100 shadow-sm flex flex-col gap-3">
               <h3 className="text-sm font-bold text-rose-900 select-none">System Tools & Reset</h3>
               <p className="text-xs text-stone-500 leading-relaxed">
-                Clicking the reset button will erase the cache database and return all family list and reminder schedules to default.
+                Clicking the reset button will clear all reminders, contacts, SOS logs, and voice journals. This action cannot be undone.
               </p>
 
               <button
@@ -701,7 +710,7 @@ export default function CaregiverDashboard({
                 style={{ minHeight: "44px" }}
               >
                 <RefreshCw size={13} />
-                <span>Reset Demo Database</span>
+                <span>Clear All Data</span>
               </button>
             </div>
 

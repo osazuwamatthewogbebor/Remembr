@@ -23,6 +23,7 @@ import { registerVoiceJournalRoutes } from "./routes/voice-journals";
 import { registerNudgeRoutes } from "./routes/nudge";
 import { registerDeviceRoutes } from "./routes/device";
 import { registerWisdomRoute } from "./routes/wisdom";
+import { registerSOSRoutes } from "./routes/sos";
 
 
 export const app = express();
@@ -39,6 +40,7 @@ registerVoiceJournalRoutes(app);
 registerNudgeRoutes(app);
 registerDeviceRoutes(app);
 registerWisdomRoute(app);
+registerSOSRoutes(app);
 app.post("/api/tts", handleTTSRoute);
 
 export async function startServer(): Promise<void> {

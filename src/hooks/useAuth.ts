@@ -5,6 +5,10 @@ interface AuthSession {
   token: string;
 }
 
+const emitAuthChange = (key: string, value: string | null) => {
+  window.dispatchEvent(new CustomEvent("remembr-auth-change", { detail: { key, value } }));
+};
+
 export function useAuth() {
   const [authSession, setAuthSession] = useState<AuthSession | null>(() => {
     const saved = localStorage.getItem("remembr_session");
@@ -26,6 +30,7 @@ export function useAuth() {
     localStorage.removeItem("remembr_pairing_code");
     localStorage.removeItem("remembr_pairing_owner");
     localStorage.removeItem("remembr_shared_state_key");
+    emitAuthChange("remembr_skipped_to_demo", null);
   };
 
   return { authSession, setAuthSession, handleLogout };

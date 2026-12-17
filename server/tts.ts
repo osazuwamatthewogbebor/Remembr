@@ -10,6 +10,10 @@ if (!MISTRAL_API_KEY) {
   console.warn("Mistral API key not configured, TTS fallback unavailable");
 }
 
+// Model names from environment variables with defaults (updated for current free tier models)
+const GEMINI_TTS_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash-preview-tts";
+const MISTRAL_TTS_MODEL = process.env.MISTRAL_MODEL || "voxtral-mini-2507";
+
 export const ttsCache = new Map<string, { audio: string; timestamp: number }>();
 export const TTS_CACHE_TTL = 60 * 60 * 1000;
 
@@ -25,7 +29,7 @@ export async function tryMistralTTS(text: string): Promise<string | null> {
         Authorization: `Bearer ${MISTRAL_API_KEY}`,
       },
       body: JSON.stringify({
-        model: "voxtral-mini-tts-2603",
+        model: MISTRAL_TTS_MODEL,
         input: text,
         response_format: "mp3",
       }),
@@ -68,7 +72,7 @@ export async function handleTTSRoute(req: express.Request, res: express.Response
     }
 
     const response = await getAi().models.generateContent({
-      model: "gemini-3.1-flash-tts-preview",
+      model: GEMINI_TTS_MODEL,
       contents: [{ parts: [{ text: finalPrompt }] }],
       config: {
         responseModalities: [Modality.AUDIO],

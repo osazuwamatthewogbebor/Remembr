@@ -54,7 +54,7 @@ export default function App() {
     });
   }, [authSession]);
 
-  const appStateResult = useAppState(fetchWithAuth, skippedToDemo ? getDemoState : null);
+  const appStateResult = useAppState(fetchWithAuth, skippedToDemo ? getDemoState : null, !!authSession);
   const { appState, setAppState, isLoading, setIsLoading, isMutating, fetchState } = appStateResult;
 
   const takeoverHook = useTakeover();
@@ -70,10 +70,10 @@ export default function App() {
   const remindersResult = useReminders(
     fetchWithAuth, appState, setAppState, skippedToDemo, setCurrentTakeover, getDemoState, appStateResult.setIsMutating
   );
-  const { handleAcknowledge, handleAddReminder, handleClearAlert, handleTriggerHelp, handleSendNudge, handleResetState } = remindersResult;
+  const { handleAcknowledge, handleAddReminder, handleUpdateReminder, handleDeleteReminder, handleClearAlert, handleTriggerHelp, handleSendNudge, handleResetState } = remindersResult;
 
   const contactsResult = useContacts(fetchWithAuth, setAppState, isMutating, appStateResult.setIsMutating);
-  const { handleAddContact, handleDeleteContact } = contactsResult;
+  const { handleAddContact, handleUpdateContact, handleDeleteContact } = contactsResult;
 
   const voiceJournalsResult = useVoiceJournals(fetchWithAuth, setAppState, isMutating, appStateResult.setIsMutating);
   const { handleSaveVoiceJournal } = voiceJournalsResult;
@@ -310,7 +310,7 @@ export default function App() {
                   <div
                     key={i}
                     className={`w-3.5 h-3.5 rounded-full border-2 transition-all duration-150 ${
-                      passcodeError
+                      passcodeError && filled
                         ? "bg-rose-500 border-rose-500 scale-110"
                         : filled
                         ? "bg-emerald-400 border-emerald-400 scale-110"
@@ -569,6 +569,8 @@ export default function App() {
             activeAlert={appState.activeAlert}
             rideRequests={appState.rideRequests || []}
             onAddReminder={handleAddReminder}
+            onUpdateReminder={handleUpdateReminder}
+            onDeleteReminder={handleDeleteReminder}
             onSendNudge={handleSendNudge}
             onResetState={handleResetState}
             passcode={activePasscode}
@@ -577,6 +579,7 @@ export default function App() {
             onUpdateReminderVoice={handleUpdateReminderVoice}
             onUpdateContactVoice={handleUpdateContactVoice}
             onAddContact={handleAddContact}
+            onUpdateContact={handleUpdateContact}
             onDeleteContact={handleDeleteContact}
             onLanguageChange={handleUpdateLanguage}
             onClearAlert={handleClearAlert}
