@@ -1,8 +1,7 @@
 import express from "express";
-import { getRequestState, saveRequestState, getDefaultOnboardedState } from "../state";
+import { getRequestState, saveRequestState, getDefaultOnboardedState, getDefaultState } from "../state";
 import { saveUserState, verifyUserToken } from "../db";
 import { getTranslatedState } from "../translation";
-import { getDefaultState, saveState } from "../state";
 
 export function registerStateRoutes(app: express.Application): void {
   app.get("/api/state", async (req, res) => {

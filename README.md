@@ -46,12 +46,13 @@ A clean, stress-free interface with large buttons, high-contrast visuals, and si
 A comprehensive web dashboard giving you full visibility and control:
 
 - **Active Monitoring** — View real-time location, active schedule, and system alerts
-- **Schedule Management** — Remotely add, edit, and schedule routines, medications, and notes
+- **Schedule Management** — Remotely add, edit, and schedule routines, medications, and notes (once, daily, weekly, or specific days)
 - **Voice Personalization** — Record custom audio guidance in the family's preferred language
-- **Instant SOS Alerts** — Receive immediate notifications if your loved one needs help
+- **Instant SOS & ReAct Emergency Analysis** — Receive immediate notifications with AI-generated response plans, escalation steps, and Nigerian emergency protocol context
 - **Safe Ride Approvals** — Approve or manage automated transport requests (Uber/Bolt)
 - **Simple Device Pairing** — Link a new tablet instantly using a generated 6-digit code
-- **Caregiver Resource Hub** — Practical guides on communication, routine planning, and caregiver self-care
+- **AI Daily Wisdom & Caregiver Resource Hub** — RAG-powered daily encouragement plus practical guides on communication, routine planning, and caregiver self-care
+- **Account Recovery** — Built-in caregiver forgot-password and password-reset flow
 
 ---
 
@@ -62,40 +63,39 @@ A comprehensive web dashboard giving you full visibility and control:
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                        Frontend                             │
-│  React + TypeScript + Tailwind CSS                          │
-│  - Patient Home Screen                                      │
-│  - Caregiver Dashboard                                      │
-│  - Auth / Onboarding                                        │
+│  React + TypeScript + Tailwind CSS (Modular Hooks & Views)  │
+│  - Loved-One Portal (Home, People, Where Am I, Who Am I)    │
+│  - Caregiver Dashboard (Schedule, Family, SOS, Tips, Admin) │
+│  - Onboarding, Auth & Password Reset Flow                   │
 └───────────────────────┬─────────────────────────────────────┘
                         │ HTTPS / JSON
                         ▼
 ┌─────────────────────────────────────────────────────────────┐
-│                    Backend                                  │
-│  Express.js + TypeScript                                    │
-│  - REST API                                                 │
-│  - Supabase Auth & Database                                 │
-│  - Gemini AI / Mistral AI (TTS & translation)               │
-│  - TTS Audio Generation                                     │
-│  - State Management                                         │
+│                    Backend (Express.js)                     │
+│  Modular REST API (server/routes/*)                         │
+│  - Supabase Auth, PostgreSQL & pgvector RAG Store           │
+│  - Gemini 4 Hydrogen (Translation, Wisdom, ReAct SOS)       │
+│  - Gemini 3.8 TTS + Mistral English Fallback & Cache        │
+│  - Gemini Embedding 2 (768-dim RAG Retrieval)               │
 └─────────────────────────────────────────────────────────────┘
 ```
 
 ### Tech Stack
 | Layer | Technology |
 |---|---|
-| Frontend | React, TypeScript, Tailwind CSS, Lucide Icons |
-| Backend | Express.js, TypeScript, ESM |
-| Database | Supabase (PostgreSQL + Auth) |
-| AI / Voice | Google Gemini, Mistral AI, Web Speech API fallback |
-| Deployment | Render |
-| Build | Vite, esbuild |
+| Frontend | React 19, TypeScript, Tailwind CSS v4, Lucide Icons, Recharts, Motion |
+| Backend | Express.js, TypeScript, ESM (Render & Vercel serverless compatible) |
+| Database & RAG | Supabase (PostgreSQL + Auth + `pgvector` similarity search) |
+| AI / Voice | Google Gemini (`gemini-4-hydrogen`, `gemini-3.8-flash-tts`, `gemini-embedding-2`), Mistral AI fallback, Web Speech API fallback |
+| Deployment | Render, Vercel, Docker |
+| Build | Vite, esbuild, tsx |
 
 ### Key Flows
-1. **Auth & Onboarding** — Caregiver signs up → creates patient profile → gets 6-digit pairing code
+1. **Auth & Onboarding** — Caregiver signs up (or resets password) → sets guard PIN & patient profile → gets 6-digit pairing code
 2. **Device Pairing** — Patient tablet enters pairing code → links to caregiver profile
-3. **Daily Use** — Patient interacts with reminders, location, SOS via simple UI
+3. **Daily Use** — Patient interacts with reminders, voice journals, location, and SOS via simple UI
 4. **Caregiver Monitoring** — Real-time sync via 3-second polling to `/api/state`
-5. **Emergency** — SOS triggers alert + ride booking + caregiver notification
+5. **Emergency & ReAct SOS** — SOS triggers alert + RAG-grounded ReAct assessment (`/api/sos/analyze`) + ride booking + caregiver notification
 
 ### Device Pairing
 The patient's tablet is paired using a **6-digit code** displayed in the caregiver's portal. The patient never needs to remember a password or PIN — the caregiver simply enters the code once on the patient's device, and the link is established. The tablet stays in "loved one mode" automatically.
@@ -107,7 +107,7 @@ The patient's tablet is paired using a **6-digit code** displayed in the caregiv
 ### Prerequisites
 - Node.js 20+
 - npm or yarn
-- Supabase project with `profiles`, `states` tables
+- Supabase project with `supabase/migrations/001_init.sql` (`profiles`, `states`) and `server/rag/migration.sql` (`pgvector` `rag_chunks`) applied
 - Gemini API key and/or Mistral API key
 
 ### Installation
@@ -119,23 +119,38 @@ npm install
 # Start development server (frontend + backend)
 npm run dev
 
-# Build for production
+# (Optional) Ingest RAG knowledge base into Supabase
+npx tsx server/rag/ingest.ts
+
+# Type-check & build for production
+npm run lint
 npm run build
 ```
 
 ### Environment Variables
 
-Create a `.env` file in the root:
+Create a `.env` file in the root (see `.env.example` for all options):
 
 ```env
+# Server
+PORT=5000
+NODE_ENV=development
+VITE_APP_URL=http://localhost:5173
+
 # Supabase
 SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_ANON_KEY=your-anon-key
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your-anon-key
 
 # AI / TTS
 GEMINI_API_KEY=your-gemini-key
+GEMINI_AI_MODEL=gemini-4-hydrogen
+GEMINI_TTS_MODEL=gemini-3.8-flash-tts
+EMBEDDING_MODEL=gemini-embedding-2
 MISTRAL_API_KEY=your-mistral-key
-
+MISTRAL_MODEL=voxtral-mini-tts-2603
 ```
 
 ### Production Build
@@ -154,10 +169,14 @@ npm start
 
 ### Render
 1. Connect your GitHub repo
-2. Set environment variables (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GEMINI_API_KEY`, `MISTRAL_API_KEY`)
-3. Port: `3000`
+2. Set environment variables (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_APP_URL`, `GEMINI_API_KEY`, `GEMINI_AI_MODEL`, `GEMINI_TTS_MODEL`, `EMBEDDING_MODEL`, `MISTRAL_API_KEY`)
+3. Port: `5000` (or set `PORT` as needed)
 4. Build command: `npm install && npm run build`
 5. Start command: `npm start`
+
+### Vercel / Docker
+- **Vercel:** Configured via `vercel.json` and `api/index.ts` (`serverless-http` wrapper)
+- **Docker:** Multi-stage `Dockerfile` included (exposes port `3000`)
 
 ---
 
@@ -266,16 +285,16 @@ We welcome contributions from developers, designers, caregivers, and anyone who 
 ## Scope of Work
 
 ### Completed
-- Patient-facing home screen with 4-tab navigation
-- Caregiver dashboard with full state management
-- Multi-language voice support (English, Hausa, Igbo, Yoruba, Pidgin)
-- TTS with Gemini primary, Mistral fallback, English-only graceful degradation
-- Passcode-protected caregiver portal
-- SOS emergency alert + ride booking integration
-- Device pairing with 6-digit code
-- Supabase auth with live cloud credentials
-- Real-time state sync via polling
-- Voice journal recording for caregivers
+- Patient-facing home screen with simplified navigation & daily voice diary
+- Caregiver dashboard with full state management & modular UI components
+- Multi-language voice & translation support (English, Hausa, Igbo, Yoruba, Pidgin) powered by `gemini-4-hydrogen`
+- Cached TTS with `gemini-3.8-flash-tts` primary, Mistral English fallback, and Web Speech API fallback
+- RAG-backed daily caregiver wisdom & ReAct SOS emergency analysis via Supabase `pgvector` and `gemini-embedding-2`
+- Passcode-protected caregiver portal + forgot/reset password recovery flow
+- SOS emergency alert + ride booking approval workflow
+- Device pairing with 6-digit code & demo sandbox mode
+- Supabase Auth & PostgreSQL persistence with real-time polling sync
+- Voice journal recording for patients and voice note recording for caregivers
 - Location-aware features with geolocation API
 - Caregiver tips: communication, self-care, routine, coping
 
@@ -283,13 +302,10 @@ We welcome contributions from developers, designers, caregivers, and anyone who 
 - Native iOS / Android app for personalization and native features
 - Widgets for reminders on home screen
 - Offline-first mode with background sync
-- Push notifications for SOS alerts
+- Push notifications for caregiver SOS alerts
 - Apple Health / Google Fit integration for medication adherence
 - Voice biometrics for patient identification
-- Smart watch companion for caregivers
-- Push notifications for caregiver alerts
-- Offline mode with local-first sync
-- Apple Watch / Wear OS companion app
+- Apple Watch / Wear OS companion app for caregivers
 - Advanced analytics dashboard
 - Medication adherence tracking with photos
 - Multi-patient support for care facilities

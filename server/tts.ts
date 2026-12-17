@@ -1,6 +1,6 @@
 import express from "express";
-import { GoogleGenAI, Modality } from "@google/genai";
-import { getAi } from "./ai";
+import { Modality } from "@google/genai";
+import { getAi, getTtsModel } from "./ai";
 import dotenv from "dotenv";
 dotenv.config();
 
@@ -10,8 +10,8 @@ if (!MISTRAL_API_KEY) {
   console.warn("Mistral API key not configured, TTS fallback unavailable");
 }
 
-// Model names from environment variables with defaults (updated for current free tier models)
-const GEMINI_TTS_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash-preview-tts";
+// Model names from environment variables with defaults (current supported models)
+const GEMINI_TTS_MODEL = getTtsModel();
 const MISTRAL_TTS_MODEL = process.env.MISTRAL_MODEL || "voxtral-mini-2507";
 
 export const ttsCache = new Map<string, { audio: string; timestamp: number }>();

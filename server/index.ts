@@ -1,20 +1,8 @@
 import express from "express";
 import path from "path";
 import { createServer as createViteServer } from "vite";
-import { AppState } from "../src/types";
 
 import { handleTTSRoute } from "./tts";
-import { getTranslatedState } from "./translation";
-import {
-  getDefaultState,
-  getDefaultOnboardedState,
-  loadState,
-  saveState,
-  getRequestState,
-  saveRequestState,
-  getPatientNameForUser,
-  getDeviceCode,
-} from "./state";
 import { registerAuthRoutes } from "./routes/auth";
 import { registerStateRoutes } from "./routes/state";
 import { registerReminderRoutes } from "./routes/reminders";

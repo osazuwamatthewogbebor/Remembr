@@ -1,7 +1,5 @@
-import { getAi } from "../ai";
+import { getAi, getAiModel } from "../ai";
 import { searchRag } from "../rag/retrieve";
-
-const GEMINI_AI_MODEL = process.env.GEMINI_AI_MODEL || "gemini-2.5-flash";
 
 export interface SOSContext {
   patientName: string;
@@ -122,7 +120,7 @@ ANALYZE AND RETURN JSON RESPONSE PLAN:`;
 
   try {
     const response = await getAi().models.generateContent({
-      model: GEMINI_AI_MODEL,
+      model: getAiModel(),
       contents: [{ parts: [{ text: prompt }] }],
       config: {
         temperature: 0.3,

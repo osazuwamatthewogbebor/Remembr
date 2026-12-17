@@ -1,4 +1,4 @@
-import { getAi } from "./ai";
+import { getAi, getAiModel } from "./ai";
 import { OFFLINE_TRANSLATIONS } from "../src/utils/translations";
 
 export const translationCache: Record<string, Record<string, string>> = {};
@@ -17,7 +17,7 @@ export async function translateText(text: string, targetLanguage: string): Promi
   try {
     const prompt = `You are an expert Nigerian translator. Translate this short task title or notification ("${text}") into the language or dialect "${targetLanguage}" (e.g. Hausa, Igbo, Yoruba, or Nigerian Pidgin). Keep it short, natural, comforting, and extremely easy to understand for a Nigerian elderly person with memory loss. Return ONLY the translated text. Do not write any other text, quotes, or explanations.`;
       const response = await getAi().models.generateContent({
-      model: "gemini-2.5-flash",
+      model: getAiModel(),
       contents: [{ parts: [{ text: prompt }] }],
     });
     const result = response.text?.trim() || text;

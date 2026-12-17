@@ -26,7 +26,7 @@ export default function SplashStep({ onNext }: SplashStepProps) {
         <button
           id="splash-get-started-btn"
           onClick={onNext}
-          className="w-full py-3.5 bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm rounded-2xl shadow-md active:scale-95 transition-all flex items-center justify-center gap-2"
+          className="w-full py-3.5 bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-sm rounded-2xl shadow-md active:scale-95 transition-all flex items-center justify-center gap-2"
           style={{ minHeight: "48px" }}
         >
           <span>Begin Onboarding</span>
