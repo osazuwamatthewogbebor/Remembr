@@ -169,7 +169,7 @@ npm start
 
 ### Render
 1. Connect your GitHub repo
-2. Set environment variables (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_APP_URL`, `GEMINI_API_KEY`, `GEMINI_AI_MODEL`, `GEMINI_TTS_MODEL`, `EMBEDDING_MODEL`, `MISTRAL_API_KEY`)
+2. Set environment variables (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_APP_URL`, `GEMINI_API_KEY`, `GEMINI_AI_MODEL`, `GEMINI_TTS_MODEL`, `EMBEDDING_MODEL`, `MISTRAL_API_KEY`, `MISTRAL_MODEL`)
 3. Port: `5000` (or set `PORT` as needed)
 4. Build command: `npm install && npm run build`
 5. Start command: `npm start`

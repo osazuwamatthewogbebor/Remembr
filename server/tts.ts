@@ -11,8 +11,7 @@ if (!MISTRAL_API_KEY) {
 }
 
 // Model names from environment variables with defaults (current supported models)
-const GEMINI_TTS_MODEL = getTtsModel();
-const MISTRAL_TTS_MODEL = process.env.MISTRAL_MODEL || "voxtral-mini-2507";
+const MISTRAL_TTS_MODEL = process.env.MISTRAL_MODEL || "voxtral-mini-tts-2603";
 
 export const ttsCache = new Map<string, { audio: string; timestamp: number }>();
 export const TTS_CACHE_TTL = 60 * 60 * 1000;
@@ -72,7 +71,7 @@ export async function handleTTSRoute(req: express.Request, res: express.Response
     }
 
     const response = await getAi().models.generateContent({
-      model: GEMINI_TTS_MODEL,
+      model: getTtsModel(),
       contents: [{ parts: [{ text: finalPrompt }] }],
       config: {
         responseModalities: [Modality.AUDIO],

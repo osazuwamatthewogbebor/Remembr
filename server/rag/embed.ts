@@ -1,12 +1,11 @@
 import { getAi, getEmbeddingModel } from "../ai";
 
-const EMBEDDING_MODEL = getEmbeddingModel();
 const EMBEDDING_DIMENSIONS = 768;
 
 export async function generateEmbedding(text: string): Promise<number[]> {
   try {
     const response = await getAi().models.embedContent({
-      model: EMBEDDING_MODEL,
+      model: getEmbeddingModel(),
       contents: [{ parts: [{ text }] }],
       config: {
         outputDimensionality: EMBEDDING_DIMENSIONS,
