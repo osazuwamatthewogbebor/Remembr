@@ -36,6 +36,17 @@ export function useAppState(
   }, []);
 
   const fetchState = useCallback(async () => {
+    // Don't poll /api/state when there's no auth session — avoids endless 401 loop
+    if (!hasAuthSessionRef.current) {
+      if (getFallbackStateRef.current && isMounted.current && !isMutatingRef.current) {
+        setAppState(getFallbackStateRef.current());
+      }
+      if (isMounted.current) {
+        setIsLoading(false);
+      }
+      return;
+    }
+
     console.log("[useAppState] fetchState running, isMutating:", isMutatingRef.current);
     try {
       const response = await fetchWithAuth("/api/state");
@@ -46,7 +57,7 @@ export function useAppState(
         }
       } else {
         console.log("[useAppState] API response not ok:", response.status);
-        // Handle expired/invalid auth token - stop retrying and signal auth expiry
+        // Handle expired/invalid auth token — stop retrying and signal auth expiry
         if (response.status === 401) {
           console.log("[useAppState] Auth token expired or invalid, signaling auth expiry");
           if (typeof window !== "undefined") {

@@ -10,6 +10,7 @@ import {
   Heart,
   User,
   ArrowRight,
+  Clock,
 } from "lucide-react";
 
 interface AuthFormStepProps {
@@ -32,6 +33,7 @@ interface AuthFormStepProps {
   onFormStateChange: (field: string, value: string) => void;
   isDemo: boolean;
   onForgotPassword: () => void;
+  sessionExpired?: boolean;
 }
 
 export default function AuthFormStep({
@@ -47,6 +49,7 @@ export default function AuthFormStep({
   onFormStateChange,
   isDemo,
   onForgotPassword,
+  sessionExpired = false,
 }: AuthFormStepProps) {
   const { email, password, passcode, caregiverName, patientName, homeAddress } = formState;
   const [showPassword, setShowPassword] = React.useState(false);
@@ -77,6 +80,12 @@ export default function AuthFormStep({
 
       <div className="my-auto py-4">
         <div className="bg-white rounded-3xl p-5 border border-stone-200/80 shadow-sm space-y-4">
+          {sessionExpired && (
+            <div className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-100 p-2.5 rounded-xl flex items-center gap-2">
+              <Clock size={14} className="shrink-0" />
+              <span>Your session expired. Please sign in again.</span>
+            </div>
+          )}
           <div className="flex bg-stone-100 p-1 rounded-xl">
             <button
               type="button"

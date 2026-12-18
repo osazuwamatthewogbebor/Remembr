@@ -63,6 +63,7 @@ export default function App() {
     console.log("[App] Auth expired - clearing session and redirecting to login");
     localStorage.removeItem("remembr_session");
     localStorage.removeItem("remembr_shared_state_key");
+    localStorage.setItem("remembr_auth_expired", "true");
     setAuthSession(null);
     setAppState(null);
     setActiveView("landing");

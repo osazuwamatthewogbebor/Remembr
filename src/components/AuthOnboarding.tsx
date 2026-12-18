@@ -32,7 +32,13 @@ interface AuthOnboardingProps {
 }
 
 export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOneSetupSuccess }: AuthOnboardingProps) {
-  const [step, setStep] = useState<number>(0);
+  const authExpired = localStorage.getItem("remembr_auth_expired") === "true";
+  if (authExpired) {
+    localStorage.removeItem("remembr_auth_expired");
+  }
+  const [step, setStep] = useState<number>(authExpired ? 5 : 0);
+
+  const [sessionExpired, setSessionExpired] = useState(authExpired);
 
   const [isSignUp, setIsSignUp] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -397,6 +403,7 @@ export default function AuthOnboarding({ onAuthSuccess, onSkipToDemo, onLovedOne
             onFormStateChange={handleFormStateChange}
             isDemo={isDemo}
             onForgotPassword={() => { setStep(7); setError(null); setSuccessMsg(null); }}
+            sessionExpired={sessionExpired}
           />
         );
       case 6:
