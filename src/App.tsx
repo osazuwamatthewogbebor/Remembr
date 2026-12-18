@@ -54,8 +54,22 @@ export default function App() {
     });
   }, [authSession]);
 
-  const appStateResult = useAppState(fetchWithAuth, skippedToDemo ? getDemoState : null, !!authSession);
+  const authExpiredHandlerRef = useRef<(() => void) | undefined>(undefined);
+
+  const appStateResult = useAppState(fetchWithAuth, skippedToDemo ? getDemoState : null, !!authSession, authExpiredHandlerRef);
   const { appState, setAppState, isLoading, setIsLoading, isMutating, fetchState } = appStateResult;
+
+  const handleAuthExpired = useCallback(() => {
+    console.log("[App] Auth expired - clearing session and redirecting to login");
+    localStorage.removeItem("remembr_session");
+    localStorage.removeItem("remembr_shared_state_key");
+    setAuthSession(null);
+    setAppState(null);
+    setActiveView("landing");
+  }, [setAuthSession, setAppState, setActiveView]);
+
+  // Keep the ref in sync so useAppState can invoke it on 401 responses
+  authExpiredHandlerRef.current = handleAuthExpired;
 
   const takeoverHook = useTakeover();
   const { currentTakeover, setCurrentTakeover, rideNotification, setRideNotification, handleDismissTakeover } = takeoverHook;
