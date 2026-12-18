@@ -21,10 +21,7 @@ export function registerWisdomRoute(app: express.Application): void {
       
       const context = ragResult.chunks.map(c => c.content).join("\n\n");
       
-      const prompt = `You are a warm, deeply empathetic Nigerian elder-care companion. Generate a short, comforting, and practical daily encouraging tip for a caregiver managing a patient with memory loss (amnesia) in Nigeria.
-
-Context from caregiver guide:
-${context}
+      const systemInstruction = `You are a warm, deeply empathetic Nigerian elder-care companion. Generate a short, comforting, and practical daily encouraging tip for a caregiver managing a patient with memory loss (amnesia) in Nigeria.
 
 Requirements:
 - Tone: Warm, respectful, deeply empathetic, supportive, culturally Nigerian
@@ -34,9 +31,15 @@ Requirements:
 - Return only the plain comforting tip
 - Include Nigerian cultural context (Pidgin, local references) where natural`;
 
+      const userContent = `Context from caregiver guide:
+${context}`;
+
       const response = await getAi().models.generateContent({
         model: getAiModel(),
-        contents: [{ parts: [{ text: prompt }] }],
+        contents: [{ parts: [{ text: userContent }] }],
+        config: {
+          systemInstruction: { parts: [{ text: systemInstruction }] },
+        },
       });
       
       const tip = response.text?.trim() || "You are doing an incredibly noble thing. Your patience is a beautiful act of love.";

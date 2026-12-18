@@ -101,9 +101,7 @@ export async function analyzeSOS(context: SOSContext): Promise<SOSResponsePlan> 
     .map(c => `${c.name} (${c.relationship})${c.phone ? ` - ${c.phone}` : ""}`)
     .join("; ") || "No contacts registered";
 
-  const prompt = `${SOS_SYSTEM_PROMPT}
-
-RAG CONTEXT (Emergency Protocols):
+  const userContent = `RAG CONTEXT (Emergency Protocols):
 ${ragContext}
 
 CURRENT SOS EVENT:
@@ -121,8 +119,9 @@ ANALYZE AND RETURN JSON RESPONSE PLAN:`;
   try {
     const response = await getAi().models.generateContent({
       model: getAiModel(),
-      contents: [{ parts: [{ text: prompt }] }],
+      contents: [{ parts: [{ text: userContent }] }],
       config: {
+        systemInstruction: { parts: [{ text: SOS_SYSTEM_PROMPT }] },
         temperature: 0.3,
         maxOutputTokens: 1500,
       },

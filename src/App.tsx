@@ -163,7 +163,6 @@ export default function App() {
             setAuthSession(session);
             localStorage.setItem("remembr_session", JSON.stringify(session));
             setActiveView("landing");
-            setIsLoading(true);
           }}
           onSkipToDemo={() => {
             setSkippedToDemo(true);
@@ -187,27 +186,21 @@ export default function App() {
 
   if (isLoading || !appState) {
     return (
-      <div className="min-h-screen w-full bg-stone-950 flex items-center justify-center p-4">
+      <div className="min-h-screen w-full bg-stone-50 flex items-center justify-center p-4">
         <div className="text-center space-y-6 max-w-sm">
-          <div className="relative w-28 h-28 mx-auto mb-2">
-            <div className="absolute inset-0 rounded-4xl bg-amber-500/10 animate-ping opacity-60" style={{ animationDuration: '3s' }} />
-            <div className="absolute inset-0 rounded-4xl bg-amber-500/15 animate-pulse scale-110" />
-            <div className="absolute inset-2 bg-linear-to-tr from-amber-500 to-amber-600 text-white rounded-3xl flex items-center justify-center shadow-[0_10px_30px_rgba(245,158,11,0.3)] transform rotate-3">
-              <Sparkles size={48} className="animate-pulse" />
-            </div>
+          <div className="w-16 h-16 bg-amber-100 text-amber-600 rounded-2xl flex items-center justify-center mx-auto animate-pulse">
+            <Sparkles size={32} />
           </div>
-          
           <div className="space-y-1.5">
-            <h1 className="text-3xl font-display font-extrabold text-stone-100 tracking-tight">
+            <h1 className="text-2xl font-display font-extrabold text-stone-900 tracking-tight">
               Remembr
             </h1>
-            <p className="text-[10px] text-amber-500 font-extrabold tracking-widest uppercase">
-              ELDERS MEMORY COMPANION
+            <p className="text-[10px] text-amber-600 font-extrabold tracking-widest uppercase">
+              Loading...
             </p>
           </div>
-
-          <div className="w-20 h-1 bg-stone-800 rounded-full mx-auto overflow-hidden relative">
-            <div className="absolute top-0 bottom-0 left-0 bg-amber-500 rounded-full w-10 animate-pulse" style={{ animationDuration: '1.5s' }} />
+          <div className="w-24 h-1.5 bg-stone-200 rounded-full mx-auto overflow-hidden relative">
+            <div className="absolute top-0 bottom-0 left-0 bg-amber-500 rounded-full w-6 animate-ping" style={{ animationDuration: '1.5s' }} />
           </div>
         </div>
       </div>

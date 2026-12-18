@@ -2,7 +2,7 @@ import express from "express";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 
-import { handleTTSRoute } from "./tts";
+import { handleTTSRoute, clearTtsCache } from "./tts";
 import { registerAuthRoutes } from "./routes/auth";
 import { registerStateRoutes } from "./routes/state";
 import { registerReminderRoutes } from "./routes/reminders";
@@ -30,6 +30,10 @@ registerDeviceRoutes(app);
 registerWisdomRoute(app);
 registerSOSRoutes(app);
 app.post("/api/tts", handleTTSRoute);
+app.post("/api/tts/clear-cache", (_req, res) => {
+  clearTtsCache();
+  res.json({ success: true, message: "TTS cache cleared" });
+});
 
 export async function startServer(): Promise<void> {
   if (process.env.NODE_ENV !== "production") {

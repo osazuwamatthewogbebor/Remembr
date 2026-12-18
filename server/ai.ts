@@ -18,7 +18,7 @@ export function getAi() {
 
 /** Resolve the general-purpose Gemini text/reasoning model from GEMINI_AI_MODEL. */
 export function getAiModel(): string {
-  return process.env.GEMINI_AI_MODEL || "gemini-4-hydrogen";
+  return process.env.GEMINI_AI_MODEL || "gemini-2.5-flash";
 }
 
 /** Resolve the Gemini TTS model from GEMINI_TTS_MODEL. */

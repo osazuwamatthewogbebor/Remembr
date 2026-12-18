@@ -48,6 +48,7 @@ A comprehensive web dashboard giving you full visibility and control:
 - **Active Monitoring** — View real-time location, active schedule, and system alerts
 - **Schedule Management** — Remotely add, edit, and schedule routines, medications, and notes (once, daily, weekly, or specific days)
 - **Voice Personalization** — Record custom audio guidance in the family's preferred language
+- **Voice Cache Management** — Clear cached TTS audio from the caregiver portal settings so new recordings always use updated voice settings
 - **Instant SOS & ReAct Emergency Analysis** — Receive immediate notifications with AI-generated response plans, escalation steps, and Nigerian emergency protocol context
 - **Safe Ride Approvals** — Approve or manage automated transport requests (Uber/Bolt)
 - **Simple Device Pairing** — Link a new tablet instantly using a generated 6-digit code
@@ -74,7 +75,7 @@ A comprehensive web dashboard giving you full visibility and control:
 │                    Backend (Express.js)                     │
 │  Modular REST API (server/routes/*)                         │
 │  - Supabase Auth, PostgreSQL & pgvector RAG Store           │
-│  - Gemini 4 Hydrogen (Translation, Wisdom, ReAct SOS)       │
+│  - Gemini 2.5 Flash (Translation, Wisdom, ReAct SOS)       │
 │  - Gemini 3.8 TTS + Mistral English Fallback & Cache        │
 │  - Gemini Embedding 2 (768-dim RAG Retrieval)               │
 └─────────────────────────────────────────────────────────────┘
@@ -86,7 +87,7 @@ A comprehensive web dashboard giving you full visibility and control:
 | Frontend | React 19, TypeScript, Tailwind CSS v4, Lucide Icons, Recharts, Motion |
 | Backend | Express.js, TypeScript, ESM (Render & Vercel serverless compatible) |
 | Database & RAG | Supabase (PostgreSQL + Auth + `pgvector` similarity search) |
-| AI / Voice | Google Gemini (`gemini-4-hydrogen`, `gemini-3.8-flash-tts`, `gemini-embedding-2`), Mistral AI fallback, Web Speech API fallback |
+| AI / Voice | Google Gemini (`gemini-2.5-flash`, `gemini-3.8-flash-tts`, `gemini-embedding-2`), Mistral AI fallback, Web Speech API fallback |
 | Deployment | Render, Vercel, Docker |
 | Build | Vite, esbuild, tsx |
 
@@ -146,12 +147,23 @@ VITE_SUPABASE_ANON_KEY=your-anon-key
 
 # AI / TTS
 GEMINI_API_KEY=your-gemini-key
-GEMINI_AI_MODEL=gemini-4-hydrogen
+GEMINI_AI_MODEL=gemini-2.5-flash
 GEMINI_TTS_MODEL=gemini-3.8-flash-tts
 EMBEDDING_MODEL=gemini-embedding-2
 MISTRAL_API_KEY=your-mistral-key
 MISTRAL_MODEL=voxtral-mini-tts-2603
 ```
+
+### Voice Cache Management
+
+To clear cached TTS audio (e.g. after changing voice settings or if audio sounds wrong):
+
+```bash
+# Clear server-side TTS cache
+POST /api/tts/clear-cache
+```
+
+Or click **"Refresh Voice Audio Cache"** in the caregiver portal's Identity Settings section. This clears both server and client caches — no profile data is lost.
 
 ### Production Build
 
@@ -287,7 +299,7 @@ We welcome contributions from developers, designers, caregivers, and anyone who 
 ### Completed
 - Patient-facing home screen with simplified navigation & daily voice diary
 - Caregiver dashboard with full state management & modular UI components
-- Multi-language voice & translation support (English, Hausa, Igbo, Yoruba, Pidgin) powered by `gemini-4-hydrogen`
+- Multi-language voice & translation support (English, Hausa, Igbo, Yoruba, Pidgin) powered by `gemini-2.5-flash`
 - Cached TTS with `gemini-3.8-flash-tts` primary, Mistral English fallback, and Web Speech API fallback
 - RAG-backed daily caregiver wisdom & ReAct SOS emergency analysis via Supabase `pgvector` and `gemini-embedding-2`
 - Passcode-protected caregiver portal + forgot/reset password recovery flow

@@ -14,8 +14,15 @@ if (!MISTRAL_API_KEY) {
 // Model names from environment variables with defaults (current supported models)
 const MISTRAL_TTS_MODEL = process.env.MISTRAL_MODEL || "voxtral-mini-tts-2603";
 
+// Cache version bump to invalidate old audio after system prompt changes
+export const TTS_CACHE_VERSION = 2;
+
 export const ttsCache = new Map<string, { audio: string; mimeType: string; timestamp: number }>();
 export const TTS_CACHE_TTL = 60 * 60 * 1000;
+
+export function clearTtsCache(): void {
+  ttsCache.clear();
+}
 
 export async function tryMistralTTS(text: string): Promise<string | null> {
   if (!MISTRAL_API_KEY) return null;
@@ -52,7 +59,7 @@ export async function handleTTSRoute(req: express.Request, res: express.Response
     return;
   }
 
-  const cacheKey = `${text}|${lang || "english"}`;
+  const cacheKey = `v${TTS_CACHE_VERSION}|${text}|${lang || "english"}`;
   const cached = ttsCache.get(cacheKey);
   if (cached && Date.now() - cached.timestamp < TTS_CACHE_TTL) {
     res.json({ audio: cached.audio, mimeType: cached.mimeType });
@@ -62,9 +69,15 @@ export async function handleTTSRoute(req: express.Request, res: express.Response
   try {
     // Gemini 3.8 TTS treats input text strictly as a verbatim transcript.
     // Translate beforehand for non-English languages so no instructions are spoken aloud.
-    const textToSpeak = lang && lang !== "english"
+    let textToSpeak = lang && lang !== "english"
       ? await getTranslation(text, lang)
       : text;
+
+    // Defense: strip any prompt-like content that might have leaked through
+    textToSpeak = textToSpeak
+      .replace(/^(You are an expert|Translate this|Return ONLY|Do not write|As an AI).*$/gim, "")
+      .replace(/^(System:|User:|Assistant:).*$/gim, "")
+      .trim();
 
     const response = await getAi().models.generateContent({
       model: getTtsModel(),

@@ -80,14 +80,14 @@ export default function AuthFormStep({
           <div className="flex bg-stone-100 p-1 rounded-xl">
             <button
               type="button"
-              onClick={() => { onToggleMode(); }}
+              onClick={() => { if (isSignUp) onToggleMode(); }}
               className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all ${!isSignUp ? "bg-white text-stone-900 shadow-sm" : "text-stone-500 hover:text-stone-700"}`}
             >
               Sign In
             </button>
             <button
               type="button"
-              onClick={() => { onToggleMode(); }}
+              onClick={() => { if (!isSignUp) onToggleMode(); }}
               className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all ${isSignUp ? "bg-white text-stone-900 shadow-sm" : "text-stone-500 hover:text-stone-700"}`}
             >
               Sign Up

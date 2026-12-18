@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { Trash2, Upload, CheckCircle2, Loader2 } from "lucide-react";
+import { Trash2, Upload, CheckCircle2, Loader2, RefreshCw } from "lucide-react";
+import { clearTtsCache } from "../../utils/audio";
 
 interface IdentitySettingsProps {
   patientName: string;
@@ -28,6 +29,8 @@ export default function IdentitySettings({
   const [editPatientPhoto, setEditPatientPhoto] = useState<string | null>(patientPhotoBase64);
   const [editAnchorVoice, setEditAnchorVoice] = useState<string | null>(identityAnchorVoiceBase64);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [isClearingVoiceCache, setIsClearingVoiceCache] = useState(false);
+  const [voiceCacheCleared, setVoiceCacheCleared] = useState(false);
   const patientPhotoInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -45,6 +48,20 @@ export default function IdentitySettings({
   useEffect(() => {
     setEditAnchorVoice(identityAnchorVoiceBase64);
   }, [identityAnchorVoiceBase64]);
+
+  const handleClearVoiceCache = async () => {
+    setIsClearingVoiceCache(true);
+    try {
+      clearTtsCache();
+      await fetch("/api/tts/clear-cache", { method: "POST" });
+      setVoiceCacheCleared(true);
+      setTimeout(() => setVoiceCacheCleared(false), 4000);
+    } catch (err) {
+      console.error("Failed to clear voice cache:", err);
+    } finally {
+      setIsClearingVoiceCache(false);
+    }
+  };
 
   return (
     <div className="bg-white rounded-2xl p-5 border border-stone-200/80 shadow-sm flex flex-col gap-4">
@@ -191,6 +208,41 @@ export default function IdentitySettings({
             <span>Loved One profile saved successfully!</span>
           </div>
         )}
+
+        {voiceCacheCleared && (
+          <div className="bg-amber-50 border border-amber-100 rounded-xl p-2.5 text-xs font-bold text-amber-800 flex items-center gap-2 animate-fadeIn select-none">
+            <RefreshCw size={14} className="shrink-0" />
+            <span>Voice audio cache refreshed - new recordings will use updated settings</span>
+          </div>
+        )}
+
+        <div className="space-y-2 border-t border-stone-100 pt-3">
+          <label className="block text-[9px] font-extrabold text-stone-400 uppercase tracking-wider">
+            VOICE AUDIO CACHE
+          </label>
+          <p className="text-[10px] text-stone-400 leading-normal">
+            Clears saved voice audio so new TTS recordings use the latest voice settings. Safe to run anytime - no profile data is lost.
+          </p>
+          <button
+            type="button"
+            onClick={handleClearVoiceCache}
+            disabled={isClearingVoiceCache}
+            className="w-full py-2.5 border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5"
+            style={{ minHeight: "38px" }}
+          >
+            {isClearingVoiceCache ? (
+              <>
+                <Loader2 size={14} className="animate-spin shrink-0" />
+                <span>Refreshing...</span>
+              </>
+            ) : (
+              <>
+                <RefreshCw size={14} className="shrink-0" />
+                <span>Refresh Voice Audio Cache</span>
+              </>
+            )}
+          </button>
+        </div>
 
         <button
           type="submit"

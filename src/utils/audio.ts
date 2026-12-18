@@ -11,11 +11,14 @@ type TtsPayload = { audio: string; mimeType?: string; englishOnly?: boolean };
 const clientTtsCache = new Map<string, { audio: string; mimeType?: string; timestamp: number }>();
 const CLIENT_TTS_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
+// Cache version bump to invalidate old audio after system prompt changes
+export const CLIENT_TTS_CACHE_VERSION = 2;
+
 // In-flight requests to deduplicate concurrent requests for the same text
 const inFlightRequests = new Map<string, Promise<TtsPayload>>();
 
 function getCacheKey(text: string, lang?: string): string {
-  return `${text}|${lang || "english"}`;
+  return `v${CLIENT_TTS_CACHE_VERSION}|${text}|${lang || "english"}`;
 }
 
 function getCachedAudio(text: string, lang?: string): { audio: string; mimeType?: string } | null {
@@ -225,7 +228,12 @@ export async function playTtsText(
     }
     console.error("TTS playback failed:", error);
     if (onPlayingStateChange) onPlayingStateChange(false);
-    return { stop: () => {} };
+    // Last resort: Web Speech API English read-aloud for any language when all else fails
+    if (lang && lang !== "english" && onEnglishOnly) {
+      onEnglishOnly();
+    }
+    console.warn("Falling back to browser Web Speech API (English) for read-aloud");
+    return speakWithWebSpeech(text, "english");
   }
 }
 
